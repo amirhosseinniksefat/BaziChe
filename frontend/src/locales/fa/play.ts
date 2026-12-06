@@ -298,7 +298,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'مهره‌ی {n}: {count} قدم برو جلو', other: 'مهره‌ی {n}: {count} قدم برو جلو' },
     'match.token.move.takes': { one: 'مهره‌ی {n}: {count} قدم برو جلو و مهره‌ی حریف رو بزن', other: 'مهره‌ی {n}: {count} قدم برو جلو و مهره‌ی حریف رو بزن' },
     'match.token.move.home': { one: 'مهره‌ی {n}: {count} قدم برو جلو و برس خونه', other: 'مهره‌ی {n}: {count} قدم برو جلو و برس خونه' },
-    'match.upright': 'منچ با گوشی عمودی بهتره. گوشیت رو بچرخون تا صفحه بزرگ‌تر بشه.',
     'match.tokens': { one: '{count} مهره رسیده', other: '{count} مهره رسیده' },
     'match.you': 'تو',
     'match.won.you': 'بردی.',

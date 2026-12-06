@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'Peão {n}: andar {count} casa', many: 'Peão {n}: andar {count} casas', other: 'Peão {n}: andar {count} casas' },
     'match.token.move.takes': { one: 'Peão {n}: andar {count} casa e mandar um peão de volta', many: 'Peão {n}: andar {count} casas e mandar um peão de volta', other: 'Peão {n}: andar {count} casas e mandar um peão de volta' },
     'match.token.move.home': { one: 'Peão {n}: andar {count} casa e chegar em casa', many: 'Peão {n}: andar {count} casas e chegar em casa', other: 'Peão {n}: andar {count} casas e chegar em casa' },
-    'match.upright': 'Ludo fica melhor na vertical. Gire o celular para um tabuleiro maior.',
     'match.tokens': { one: '{count} peão em casa', many: '{count} peões em casa', other: '{count} peões em casa' },
     'match.you': 'Você',
     'match.won.you': 'Você venceu.',

@@ -307,7 +307,6 @@ export const play = {
     'match.token.move': { one: 'Token {n}: move {count} square', other: 'Token {n}: move {count} squares' },
     'match.token.move.takes': { one: 'Token {n}: move {count} square and send a token home', other: 'Token {n}: move {count} squares and send a token home' },
     'match.token.move.home': { one: 'Token {n}: move {count} square and reach home', other: 'Token {n}: move {count} squares and reach home' },
-    'match.upright': 'Ludo plays best upright. Turn your phone for a bigger board.',
     'match.tokens': { one: '{count} token home', other: '{count} tokens home' },
     'match.you': 'You',
     'match.won.you': 'You won.',

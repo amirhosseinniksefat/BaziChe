@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'गोटी {n}: {count} ख़ाना चलो', other: 'गोटी {n}: {count} ख़ाने चलो' },
     'match.token.move.takes': { one: 'गोटी {n}: {count} ख़ाना चलो और एक गोटी वापस घर भेजो', other: 'गोटी {n}: {count} ख़ाने चलो और एक गोटी वापस घर भेजो' },
     'match.token.move.home': { one: 'गोटी {n}: {count} ख़ाना चलो और घर पहुँचो', other: 'गोटी {n}: {count} ख़ाने चलो और घर पहुँचो' },
-    'match.upright': 'लूडो सीधा पकड़कर सबसे अच्छा खेला जाता है। बड़े बोर्ड के लिए फ़ोन घुमाओ।',
     'match.tokens': { one: '{count} गोटी घर पहुँची', other: '{count} गोटियाँ घर पहुँचीं' },
     'match.you': 'तुम',
     'match.won.you': 'तुम जीते।',

@@ -4,8 +4,8 @@ import { cardOf, rankOf, RANKS, type Rank, type Suit } from '../../backend/src/c
 import { pokerEngine } from '../../backend/src/contract.ts';
 import { toCall } from '../../backend/src/contract.ts';
 import { evaluate } from '../../backend/src/contract.ts';
-import type { PokerAction, PokerState } from '../../backend/src/contract.ts';
-import { coachOf, handOf, namedHand, pressed, priceOf } from '../src/engine/poker/helpers/poker.ts';
+import type { PokerState } from '../../backend/src/contract.ts';
+import { handOf, namedHand, pressed, priceOf } from '../src/engine/poker/helpers/poker.ts';
 import type { PokerBoard } from '../src/engine/core/match.ts';
 
 const SUIT_OF: Record<string, Suit> = { C: 'clubs', D: 'diamonds', H: 'hearts', S: 'spades' };
@@ -137,23 +137,6 @@ describe('pressed', () =>
     });
 });
 
-describe('coachOf', () =>
-{
-    it.each([
-        ['a spectator', table({ turn: 0, toCall: 0, hole: [] }), undefined, null],
-        ['a folded seat', table({ turn: 0, toCall: 0 }, [{ folded: true }]), 0, null],
-        ['a finished match', table({ winner: 0, turn: 0, toCall: 0 }), 0, null],
-        ['somebody else\'s turn', table({ turn: 2 }), 0, null],
-        ['nothing to call', table({ turn: 0, toCall: 0, minRaiseTo: 20, maxRaiseTo: 1400 }), 0, { key: 'helpers.poker.free' }],
-        ['a bet to meet', table({ turn: 0, toCall: 40, minRaiseTo: 80, maxRaiseTo: 1400 }), 0, { key: 'helpers.poker.facing', params: { chips: 40 } }],
-        ['a bet with no raise open', table({ turn: 0, toCall: 40 }), 0, { key: 'helpers.poker.facing.noRaise', params: { chips: 40 } }],
-        ['an all-in seat', table({ turn: 2 }, [{ allIn: true, stack: 0, bet: 1500 }]), 0, { key: 'helpers.poker.allIn' }]
-    ])('with %s', (_, view, mine, expected) =>
-    {
-        expect(coachOf(view, mine)).toEqual(expected);
-    });
-});
-
 const seeded = (seed: number): { die: (sides: number) => number; next: () => number } =>
 {
     let value = (seed * 2654435761) >>> 0 || 1;
@@ -173,13 +156,11 @@ const seeded = (seed: number): { die: (sides: number) => number; next: () => num
 const boardOf = (state: PokerState, seat: number | null) =>
     pokerEngine.view(state, seat) as PokerBoard;
 
-function falsehoods(state: PokerState, seat: number, draws: { die: (sides: number) => number })
+function falsehoods(state: PokerState, seat: number)
 {
     const view = boardOf(state, seat);
-    const tip = coachOf(view, seat);
     const hand = handOf(view);
     const price = priceOf(view, seat);
-    const legal = pokerEngine.legal(state, seat).map((move) => move.kind);
     const holding = !state.out[seat] && !state.folded[seat];
     const acting = pokerEngine.turnOf(state) === seat;
     const faults: string[] = [];
@@ -190,7 +171,7 @@ function falsehoods(state: PokerState, seat: number, draws: { die: (sides: numbe
 
     if (!holding || state.winner !== null)
     {
-        if (tip !== null || hand !== null || price !== null)
+        if (hand !== null || price !== null)
         {
             wrong('spoke to a seat with no cards in play');
         }
@@ -215,53 +196,6 @@ function falsehoods(state: PokerState, seat: number, draws: { die: (sides: numbe
         wrong(`priced the call at ${ JSON.stringify(price) } against ${ JSON.stringify(priced) }`);
     }
 
-    const accepts = (action: PokerAction) => pokerEngine.apply(state, action, draws).ok;
-
-    if (tip === null)
-    {
-        if (acting)
-        {
-            wrong('said nothing on the reader\'s own turn');
-        }
-    }
-    else if (tip.key === 'helpers.poker.allIn')
-    {
-        if (state.stacks[seat] !== 0 || acting)
-        {
-            wrong('called a seat all in that still has chips or a turn');
-        }
-    }
-    else if (tip.key === 'helpers.poker.free')
-    {
-        if (!acting || owe !== 0 || !accepts({ kind: 'check', seat }))
-        {
-            wrong('offered a free check the server refuses');
-        }
-    }
-    else if (tip.key === 'helpers.poker.facing' || tip.key === 'helpers.poker.facing.noRaise')
-    {
-        const raising = legal.includes('raise') || legal.includes('allin');
-
-        if (!acting || owe === 0 || tip.params?.chips !== owe || !accepts({ kind: 'call', seat }) || !accepts({ kind: 'fold', seat }))
-        {
-            wrong(`priced staying in at ${ tip.params?.chips } against ${ owe }`);
-        }
-
-        if (raising !== (tip.key === 'helpers.poker.facing'))
-        {
-            wrong(`said raising is ${ tip.key === 'helpers.poker.facing' ? 'open' : 'shut' } while the server says ${ legal.join(',') }`);
-        }
-
-        if (tip.key === 'helpers.poker.facing.noRaise' && accepts({ kind: 'raise', seat, amount: state.current + state.raise }))
-        {
-            wrong('said raising is shut while the server takes a raise');
-        }
-    }
-    else
-    {
-        wrong(`gave a tip nobody wrote: ${ tip.key }`);
-    }
-
     return faults;
 }
 
@@ -273,7 +207,6 @@ describe('every word against the server\'s own table', () =>
         const draws = { die };
         let state = pokerEngine.create(Array.from({ length: seats }, (_, seat) => seat), draws, { target: 0, cube: false, blinds: 'low', variant: 'standard' }).state;
         const faults: string[] = [];
-        const seen = new Set<string>();
         let actions = 0;
         let guessed = 0;
 
@@ -281,17 +214,10 @@ describe('every word against the server\'s own table', () =>
         {
             for (let seat = 0; seat < seats; seat += 1)
             {
-                faults.push(...falsehoods(state, seat, draws));
-
-                const tip = coachOf(boardOf(state, seat), seat);
-
-                if (tip !== null)
-                {
-                    seen.add(tip.key);
-                }
+                faults.push(...falsehoods(state, seat));
             }
 
-            if (coachOf(boardOf(state, null), undefined) !== null || priceOf(boardOf(state, null), undefined) !== null || handOf(boardOf(state, null)) !== null)
+            if (priceOf(boardOf(state, null), undefined) !== null || handOf(boardOf(state, null)) !== null)
             {
                 faults.push('spoke to a spectator');
             }
@@ -328,6 +254,5 @@ describe('every word against the server\'s own table', () =>
 
         expect(faults).toEqual([]);
         expect(guessed).toBeGreaterThan(20);
-        expect([...seen].sort()).toEqual(['helpers.poker.allIn', 'helpers.poker.facing', 'helpers.poker.facing.noRaise', 'helpers.poker.free']);
     });
 });

@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'dames',
     'helpers.poker.rank.many.11': 'rois',
     'helpers.poker.rank.many.12': 'as',
-    'helpers.poker.cost': 'Suivre coûte {chips} pour un pot de {pot}.',
-    'helpers.poker.free': 'Il n’y a rien à suivre : parler ne te coûte rien.',
-    'helpers.poker.facing': 'Rester dans le coup coûte {chips} : suis, relance par-dessus ou couche-toi.',
-    'helpers.poker.facing.noRaise': 'Rester dans le coup coûte {chips} : suis ou couche-toi. Tu ne peux pas relancer ici.',
-    'helpers.poker.allIn': 'Tu es à tapis. Il n’y a plus rien à miser : les cartes décident du reste.'
+    'helpers.poker.cost': 'Suivre coûte {chips} pour un pot de {pot}.'
 };

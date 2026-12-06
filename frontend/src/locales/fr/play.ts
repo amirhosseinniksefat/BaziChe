@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'Pion {n} : avancer de {count} case', many: 'Pion {n} : avancer de {count} cases', other: 'Pion {n} : avancer de {count} cases' },
     'match.token.move.takes': { one: 'Pion {n} : avancer de {count} case et renvoyer un pion au départ', many: 'Pion {n} : avancer de {count} cases et renvoyer un pion au départ', other: 'Pion {n} : avancer de {count} cases et renvoyer un pion au départ' },
     'match.token.move.home': { one: 'Pion {n} : avancer de {count} case et arriver', many: 'Pion {n} : avancer de {count} cases et arriver', other: 'Pion {n} : avancer de {count} cases et arriver' },
-    'match.upright': 'Le Ludo se joue mieux à la verticale. Tourne ton téléphone pour un plateau plus grand.',
     'match.tokens': { one: '{count} pion arrivé', many: '{count} pions arrivés', other: '{count} pions arrivés' },
     'match.you': 'Toi',
     'match.won.you': 'Tu as gagné.',

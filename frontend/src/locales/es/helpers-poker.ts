@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'reinas',
     'helpers.poker.rank.many.11': 'reyes',
     'helpers.poker.rank.many.12': 'ases',
-    'helpers.poker.cost': 'Igualar cuesta {chips} frente a un bote de {pot}.',
-    'helpers.poker.free': 'No hay nada que igualar, así que pasar no te cuesta nada.',
-    'helpers.poker.facing': 'Seguir cuesta {chips}: iguala, sube por encima o retírate.',
-    'helpers.poker.facing.noRaise': 'Seguir cuesta {chips}: iguala o retírate. Aquí no puedes subir.',
-    'helpers.poker.allIn': 'Vas all-in. No queda nada que apostar, así que las cartas deciden el resto.'
+    'helpers.poker.cost': 'Igualar cuesta {chips} frente a un bote de {pot}.'
 };

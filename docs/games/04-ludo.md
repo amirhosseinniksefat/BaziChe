@@ -330,10 +330,8 @@ checks every position across whole games. `judge.spec.ts` checks forfeits using 
 - **The tokens that light up, and a tap.** The playable tokens are `controls`' (`seatsFor`), and a
   tap is a move only for the seat on turn, on a token of `controls` (`pick`).
 - **The helpers** (`game/helpers/ludo.ts`). `movedTo`, `outcomeOf` and `pieceFor` act on
-  `controls`. An entry occupied by either teammate offers no yard move (T8). The coach reads the tokens
-  the reader controls. It explains an occupied or protected square before a move or after a pass,
-  and tells the reader once when all four of their pieces are home.
-  `helpers-ludo.spec.ts` holds that reading to `controls` over whole games.
+  `controls`. An entry occupied by either teammate offers no yard move (T8).
+  `helpers-ludo.spec.ts` holds them to `controls` over whole games.
 - **The pieces.** Recorded stacks are still rendered. A win throws confetti in the colour of every seat that won.
 - **The result** is read by side, as at any table of two sides.
 

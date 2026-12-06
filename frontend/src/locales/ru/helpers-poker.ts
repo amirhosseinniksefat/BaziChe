@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'дам',
     'helpers.poker.rank.many.11': 'королей',
     'helpers.poker.rank.many.12': 'тузов',
-    'helpers.poker.cost': 'Колл стоит {chips} при банке {pot}.',
-    'helpers.poker.free': 'Ставить нечего, так что чек тебе ничего не стоит.',
-    'helpers.poker.facing': 'Чтобы остаться в игре, нужно {chips}: колл, рейз или фолд.',
-    'helpers.poker.facing.noRaise': 'Чтобы остаться в игре, нужно {chips}: колл или фолд. Рейз здесь недоступен.',
-    'helpers.poker.allIn': 'Ты в олл-ине. Ставить больше нечего, дальше всё решат карты.'
+    'helpers.poker.cost': 'Колл стоит {chips} при банке {pot}.'
 };

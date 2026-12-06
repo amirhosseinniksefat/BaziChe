@@ -98,7 +98,7 @@ export type { StakeTerms, VaultGame, VaultGames, VaultState } from './api/vault/
 export { backgammonEngine } from './engines/backgammon/backgammon.engine.ts';
 
 // engines/backgammon/rules/board
-export { allHome, START as BACKGAMMON_START, BAR, facing, keyOf, OFF, pips } from './engines/backgammon/rules/board.ts';
+export { START as BACKGAMMON_START, BAR, facing, keyOf, OFF, pips } from './engines/backgammon/rules/board.ts';
 export type { Hop, Side } from './engines/backgammon/rules/board.ts';
 
 // engines/backgammon/rules/cube
@@ -109,7 +109,7 @@ export { apply as backgammonApply, create as backgammonCreate, legalMoves as bac
 export type { Die } from './engines/backgammon/rules/engine.ts';
 
 // engines/backgammon/rules/moves
-export { canStep, diceOf, forcedDie, landing, longest, stage } from './engines/backgammon/rules/moves.ts';
+export { diceOf, stage } from './engines/backgammon/rules/moves.ts';
 
 // engines/backgammon/rules/state
 export type { BackgammonAction, BackgammonEvent, BackgammonState } from './engines/backgammon/rules/state.ts';
@@ -138,7 +138,7 @@ export type { MatchLog, MatchPlay } from './engines/engines.schema.ts';
 export { hokmEngine } from './engines/hokm/hokm.engine.ts';
 
 // engines/hokm/rules/cards
-export { legalCards, trickWinner, worthKeeping } from './engines/hokm/rules/cards.ts';
+export { trickWinner } from './engines/hokm/rules/cards.ts';
 
 // engines/hokm/rules/engine
 export { autoplay, apply as hokmApply, create as hokmCreate, legalMoves as hokmLegalMoves } from './engines/hokm/rules/engine.ts';
@@ -153,8 +153,8 @@ export type { HokmEvent, HokmState } from './engines/hokm/rules/state.ts';
 export { ludoEngine } from './engines/ludo/ludo.engine.ts';
 
 // engines/ludo/rules/board
-export { cellAt, coloursFor, ENTRY, FINISHED, obstacle, RING_CELLS, RING_STEPS, ringIndex, TOKENS_PER_PLAYER, YARD } from './engines/ludo/rules/board.ts';
-export type { Cell, LudoColour, Walker } from './engines/ludo/rules/board.ts';
+export { cellAt, coloursFor, ENTRY, FINISHED, RING_CELLS, RING_STEPS, ringIndex, TOKENS_PER_PLAYER, YARD } from './engines/ludo/rules/board.ts';
+export type { Cell, LudoColour } from './engines/ludo/rules/board.ts';
 
 // engines/ludo/rules/engine
 export { apply as ludoApply, create as ludoCreate } from './engines/ludo/rules/engine.ts';

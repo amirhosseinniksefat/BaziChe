@@ -245,22 +245,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     }
 }
 
-.ludo-lamp
-{
-    position: absolute;
-    z-index: 2;
-    inset-block-end: -1px;
-    inset-inline-start: 50%;
-    display: flex;
-    margin-inline-start: -1.375rem;
-}
-
-.ludo-frame .ludo-lamp .coach-line[data-lamp][data-open] > span:last-child
-{
-    inset-inline-start: 50%;
-    margin-inline-start: calc(min(20rem, 100cqw - 2rem) / -2);
-}
-
 .ludo-frame .yard-badge[data-corner^='bottom'] .table-plate
 {
     max-inline-size: calc(100% - 1.75rem);
@@ -366,11 +350,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
         --tabs: 0rem;
     }
 
-    .ludo-lamp
-    {
-        inset-block-end: calc(-1 * var(--foot));
-    }
-
     .ludo-frame .yard-badge[data-corner^='bottom'] .table-plate
     {
         max-inline-size: 100%;
@@ -418,19 +397,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
 
 @container fit (min-aspect-ratio: 5 / 4)
 {
-    .ludo-lamp
-    {
-        inset-block: 50% auto;
-        inset-inline-start: calc(var(--plate-col) / 2);
-        margin-block-start: -1.375rem;
-    }
-
-    .ludo-frame .ludo-lamp .coach-line[data-lamp][data-open] > span:last-child
-    {
-        inset-inline-start: 0;
-        margin-inline-start: 0;
-    }
-
     .ludo-frame .yard-badge[data-corner^='bottom'] .table-plate
     {
         max-inline-size: 100%;
@@ -459,12 +425,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
         background: none;
     }
 
-}
-
-[data-sheet] .ludo-lamp,
-[data-beside] .ludo-lamp
-{
-    display: none;
 }
 
 [data-sheet] .table-fit .ludo-frame,
@@ -1277,62 +1237,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     justify-self: center;
 }
 
-.table-bar .coach-line > span:last-child
-{
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-
-.table-bar .coach-line[data-open] > span:last-child
-{
-    display: inline;
-    -webkit-line-clamp: unset;
-}
-
-:is(.table-bar, .ludo-lamp, .poker-hand, .bg-rail, .chess-rail) .coach-line[data-lamp]
-{
-    position: relative;
-    box-sizing: border-box;
-    flex: none;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    min-block-size: 0;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border-radius: 999px;
-}
-
-:is(.table-bar, .ludo-lamp, .poker-hand, .bg-rail, .chess-rail) .coach-line[data-lamp] > span:last-child
-{
-    position: absolute;
-    inset-block-end: calc(100% + 0.5rem);
-    inset-inline-start: 0;
-    display: block;
-    overflow: hidden;
-    inline-size: 1px;
-    block-size: 1px;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
-:is(.table-bar, .ludo-lamp, .poker-hand, .bg-rail, .chess-rail) .coach-line[data-lamp][data-open] > span:last-child
-{
-    overflow: visible;
-    inline-size: min(20rem, 100cqw - 2rem);
-    block-size: auto;
-    padding: 0.5rem 0.75rem;
-    clip-path: none;
-    white-space: normal;
-    border: 1px solid var(--color-line-strong);
-    border-radius: var(--radius-tile);
-    background: var(--color-lifted);
-    color: var(--color-text);
-    box-shadow: var(--shadow-2);
-}
-
 .table-result
 {
     position: absolute;
@@ -1397,14 +1301,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     {
         align-self: center;
         inline-size: 100%;
-    }
-}
-
-@container stage (max-height: 32rem)
-{
-    .table-bar .coach-line:not([data-open]) > span:last-child
-    {
-        -webkit-line-clamp: 1;
     }
 }
 
@@ -2930,12 +2826,6 @@ svg.lobby-board
 .hokm-foot[data-tools] .hokm-rail-end
 {
     min-inline-size: 2.75rem;
-}
-
-.hokm-rail .coach-line[data-lamp] > span:last-child
-{
-    inset-inline-start: auto;
-    right: 0;
 }
 
 .hokm-foot > .hokm-hands
@@ -4618,22 +4508,6 @@ svg.lobby-board
     display: none;
 }
 
-.poker-side > .coach-line[data-lamp]
-{
-    margin-block-end: 1.075rem;
-}
-
-.poker-side > .coach-line[data-lamp] > span:last-child
-{
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-}
-
-.poker-side > .coach-line[data-lamp][data-open] > span:last-child
-{
-    inline-size: min(13rem, 100cqw - 2rem);
-}
-
 .poker-own
 {
     grid-area: 1 / 2;
@@ -5324,11 +5198,6 @@ svg.lobby-board
     text-transform: uppercase;
 }
 
-.bg-rail .coach-line[data-lamp] > span:last-child
-{
-    inset-inline: auto 0;
-}
-
 @container stage (min-aspect-ratio: 4 / 3)
 {
     .bg-stage .table-fit
@@ -5363,11 +5232,6 @@ svg.lobby-board
         flex-wrap: wrap;
         row-gap: 0.625rem;
         padding-block: 0.75rem;
-    }
-
-    .bg-rail .coach-line[data-lamp]
-    {
-        position: static;
     }
 
     .bg-rail[data-me]
@@ -5418,7 +5282,6 @@ svg.lobby-board
 }
 
 [data-sheet] .bg-clock,
-[data-sheet] .bg-rail .coach-line,
 [data-sheet] .bg-pips > small
 {
     display: none;
@@ -5470,11 +5333,6 @@ svg.lobby-board
     }
 
     .bg-grid:has(.bg-bar[data-visible]) .bg-rail > .table-plate { flex: 0 1 auto; }
-}
-
-[data-sheet] .table-bar .coach-line
-{
-    display: none;
 }
 
 .bg-checker
@@ -7441,11 +7299,6 @@ nav[data-island] [aria-current='page'] .nav-pill
     color: var(--chess-light);
 }
 
-.chess-rail .coach-line[data-lamp] > span:last-child
-{
-    inset-inline: auto 0;
-}
-
 .chess-rail .chess-first
 {
     block-size: 1.5rem;
@@ -7652,11 +7505,6 @@ button.chess-san:hover
         flex: 1 1 100%;
     }
 
-    .chess-rail .coach-line[data-lamp]
-    {
-        position: static;
-    }
-
     .chess-rail .chess-clock
     {
         flex: 1 1 auto;
@@ -7690,7 +7538,7 @@ button.chess-san:hover
         font-size: 1rem;
     }
 
-    .chess-rail :is(.chess-offer, .coach-line, .chess-first)
+    .chess-rail :is(.chess-offer, .chess-first)
     {
         order: 1;
     }
@@ -7702,8 +7550,7 @@ button.chess-san:hover
 }
 
 [data-beside] .chess-tray,
-[data-beside] .chess-offer,
-[data-beside] .chess-rail .coach-line
+[data-beside] .chess-offer
 {
     display: none;
 }
@@ -7746,8 +7593,7 @@ button.chess-san:hover
 
 [data-sheet] .chess-tray,
 [data-sheet] .chess-rail .chess-first,
-[data-sheet] .chess-offer,
-[data-sheet] .chess-rail .coach-line
+[data-sheet] .chess-offer
 {
     display: none;
 }

@@ -7,7 +7,6 @@ import { turnChime } from './table-cues.ts';
 import Button from '../../../shared/ui/button.ts';
 import { chessOf } from '../../../engine/core/match.ts';
 import { useBoard, type EventBatch } from '../stores/match.store.ts';
-import { coachOf } from '../../../engine/chess/helpers/chess.ts';
 import { useDevice } from '../../../shared/stores/device.store.ts';
 import { useReview } from '../../admin/stores/review.store.ts';
 import { useSettings } from '../../account/stores/settings.store.ts';
@@ -215,13 +214,6 @@ export default function ChessBoard(props: { match: MatchView; events: EventBatch
         {
             const factsNow = facts();
             return factsNow?.check !== null && factsNow?.check !== undefined;
-        });
-        const tip = createMemo(() =>
-        {
-            const viewNow = view();
-            return live() && viewNow !== null && shownTurn() === viewNow.turn
-                ? coachOf(viewNow, mine(), clocked() && myTurn() ? game().remainingMs ?? null : null)
-                : null;
         });
         const [stepped, setStepped] = createSignal(false);
         const replay = createMemo(() =>
@@ -1311,8 +1303,7 @@ export default function ChessBoard(props: { match: MatchView; events: EventBatch
                                         get ms() { return msAt(seat()); },
                                         get remainingMs() { return game().remainingMs; },
                                         get over() { return over(); },
-                                        get yours() { return seat() === mine(); },
-                                        get tip() { return seat() === mine() ? tip() : null; }
+                                        get yours() { return seat() === mine(); }
                                     })
                                 )
                             })

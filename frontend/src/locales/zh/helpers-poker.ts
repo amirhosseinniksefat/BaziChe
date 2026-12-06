@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'Q',
     'helpers.poker.rank.many.11': 'K',
     'helpers.poker.rank.many.12': 'A',
-    'helpers.poker.cost': '跟注需要 {chips}，底池为 {pot}。',
-    'helpers.poker.free': '不需要跟注，过牌不花任何筹码。',
-    'helpers.poker.facing': '继续需要 {chips}：跟注、加注或弃牌。',
-    'helpers.poker.facing.noRaise': '继续需要 {chips}：跟注或弃牌。这里你不能加注。',
-    'helpers.poker.allIn': '你已经全下了。没有可以再下注的了，剩下的交给牌来决定。'
+    'helpers.poker.cost': '跟注需要 {chips}，底池为 {pot}。'
 };

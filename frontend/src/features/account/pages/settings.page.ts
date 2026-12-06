@@ -885,12 +885,6 @@ export default function SettingsPage()
                                             get label() { return locale.t('helpers.outcome'); },
                                             get description() { return locale.t('helpers.outcomeHint'); },
                                             onChange: (checked) => settings.update({ hintOutcome: checked })
-                                        }),
-                                        Toggle({
-                                            get checked() { return current().hintRules; },
-                                            get label() { return locale.t('helpers.rules'); },
-                                            get description() { return locale.t('helpers.rulesHint'); },
-                                            onChange: (checked) => settings.update({ hintRules: checked })
                                         })
                                     ]
                                 })

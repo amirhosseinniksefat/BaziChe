@@ -1,13 +1,11 @@
 import { createMemo, h, For, Show, componentScope } from 'azerothjs';
 
 import ChessClock from './chess-clock.component.ts';
-import CoachLine from './coach-line.component.ts';
 import TablePlate from './table-plate.component.ts';
 import TurnClock from './turn-clock.component.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import type { Colour } from '../../../../../backend/src/contract.ts';
-import type { Tip } from '../../../engine/core/tip.ts';
 import type { PlateTone } from './plate-tag.ts';
 import type { MatchPlayer } from '../../../engine/core/match.ts';
 
@@ -44,7 +42,6 @@ export default function ChessRail(props: {
     remainingMs?: number;
     over: boolean;
     yours: boolean;
-    tip?: Tip | null;
     look?: MatchPlayer['look'];
 })
 {
@@ -108,7 +105,6 @@ export default function ChessRail(props: {
                     onClick: () => props.onOffer()
                 })
             }),
-            CoachLine({ get tip() { return props.tip ?? null; }, lamp: true }),
             Show({
                 get when() { return firstClock(); },
                 children: () => TurnClock({

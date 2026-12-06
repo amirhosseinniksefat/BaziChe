@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'Ficha {n}: avanzar {count} casilla', many: 'Ficha {n}: avanzar {count} casillas', other: 'Ficha {n}: avanzar {count} casillas' },
     'match.token.move.takes': { one: 'Ficha {n}: avanzar {count} casilla y mandar una ficha de vuelta', many: 'Ficha {n}: avanzar {count} casillas y mandar una ficha de vuelta', other: 'Ficha {n}: avanzar {count} casillas y mandar una ficha de vuelta' },
     'match.token.move.home': { one: 'Ficha {n}: avanzar {count} casilla y llegar a la meta', many: 'Ficha {n}: avanzar {count} casillas y llegar a la meta', other: 'Ficha {n}: avanzar {count} casillas y llegar a la meta' },
-    'match.upright': 'El Ludo se juega mejor en vertical. Gira el móvil para ver un tablero más grande.',
     'match.tokens': { one: '{count} ficha en la meta', many: '{count} fichas en la meta', other: '{count} fichas en la meta' },
     'match.you': 'Tú',
     'match.won.you': 'Has ganado.',

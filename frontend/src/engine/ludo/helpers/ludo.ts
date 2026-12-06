@@ -1,15 +1,5 @@
-import { FINISHED, RING_STEPS, YARD, cellAt, obstacle, ringIndex, type LudoColour, type Walker } from '../../../../../backend/src/contract.ts';
+import { FINISHED, RING_STEPS, YARD, cellAt, ringIndex, type LudoColour } from '../../../../../backend/src/contract.ts';
 import type { LudoBoard, LudoSeat } from '../../core/match.ts';
-import type { Tip } from '../../core/tip.ts';
-
-export interface LudoHappened
-{
-    e: string;
-    seat?: number;
-    owner?: number;
-    die?: number;
-    why?: string;
-}
 
 const squareOf = (seat: LudoSeat, progress: number) => ringIndex(seat.colour as LudoColour, progress);
 
@@ -36,16 +26,6 @@ const landing = (seat: LudoSeat, piece: number, die: number): number | null =>
 };
 
 const movedBy = (board: LudoBoard) => board.seats.find((one) => one.seat === board.controls);
-
-const homeOf = (seat: LudoSeat) => seat.tokens.every((token) => token.at === FINISHED);
-
-export function handOf(board: LudoBoard, seat: number)
-{
-    const own = board.seats.find((one) => one.seat === seat);
-    const partner = own === undefined ? undefined : board.seats.find((one) => one.seat !== seat && one.side === own.side);
-
-    return own !== undefined && partner !== undefined && homeOf(own) ? partner : own;
-}
 
 export function pieceFor(board: LudoBoard, piece: number)
 {
@@ -118,101 +98,4 @@ export function goalsOf(board: LudoBoard)
 
         return [{ piece, from, to, takes }];
     });
-}
-
-const walkersOf = (board: LudoBoard): Walker[] =>
-    board.seats.map((one) => ({
-        colour: one.colour as LudoColour,
-        pieces: [...one.tokens].sort((a, b) => a.piece - b.piece).map((token) => token.at),
-        side: one.side
-    }));
-
-const stoppedBy = (board: LudoBoard, me: LudoSeat, die: number): Tip | null =>
-{
-    const walkers = walkersOf(board);
-    const mover = board.seats.indexOf(me);
-    const reasons = me.tokens.map((token) =>
-    {
-        if (token.at === FINISHED || (token.at === YARD && die !== 6))
-        {
-            return null;
-        }
-
-        const to = landing(me, token.piece, die);
-
-        return to === null || to > FINISHED ? null : obstacle(walkers, mover, token.piece, to);
-    });
-
-    if (reasons.includes('safe'))
-    {
-        return { key: 'helpers.ludo.tip.star' };
-    }
-
-    if (reasons.includes('occupied'))
-    {
-        return { key: 'helpers.ludo.tip.blocked' };
-    }
-
-    return reasons.includes('start') ? { key: 'helpers.ludo.tip.start' } : null;
-};
-
-const ends = (board: LudoBoard, me: LudoSeat, piece: number, die: number) =>
-    landing(me, piece, die) === FINISHED
-    && board.seats
-        .filter((one) => one.side === me.side)
-        .every((one) => one.tokens.every((token) => (one.seat === me.seat && token.piece === piece) || token.at === FINISHED));
-
-export function coachOf(board: LudoBoard, mine: number | undefined, turn: number | undefined, recent: readonly LudoHappened[]): Tip | null
-{
-    if (mine === undefined)
-    {
-        return null;
-    }
-
-    const lastTurn = [...recent].reverse().find((one) => one.e === 'roll' || one.e === 'pass');
-
-    if (turn !== mine && lastTurn?.e === 'pass' && lastTurn.why === 'three-sixes' && lastTurn.seat === mine)
-    {
-        return { key: 'helpers.ludo.tip.threeSixes' };
-    }
-
-    const me = turn === mine ? movedBy(board) : handOf(board, mine);
-
-    if (me !== undefined && me.seat !== mine && !homeOf(me) && recent.some((one) => one.e === 'home' && one.seat === mine && one.owner === mine))
-    {
-        return { key: 'helpers.ludo.tip.helping' };
-    }
-
-    if (turn !== mine && lastTurn?.e === 'pass' && lastTurn.why === 'no-move' && lastTurn.seat === mine && me !== undefined)
-    {
-        const rolled = recent.slice(0, recent.lastIndexOf(lastTurn)).reverse().find((one) => one.e === 'roll' && one.seat === mine);
-
-        return rolled?.die === undefined ? null : stoppedBy(board, me, rolled.die);
-    }
-
-    if (turn !== mine || me === undefined || me.out)
-    {
-        return null;
-    }
-
-    if (board.die === undefined)
-    {
-        const waiting = me.tokens.filter((token) => token.at !== FINISHED);
-
-        return waiting.length > 0 && waiting.every((token) => token.at === YARD) ? { key: 'helpers.ludo.tip.yard' } : null;
-    }
-
-    const stopped = stoppedBy(board, me, board.die);
-
-    if (stopped !== null)
-    {
-        return stopped;
-    }
-
-    if (me.tokens.some((token) => token.at >= 0 && token.at < FINISHED && !board.moves.includes(token.piece)))
-    {
-        return { key: 'helpers.ludo.tip.exact' };
-    }
-
-    return board.die === 6 && !board.moves.some((piece) => ends(board, me, piece, 6)) ? { key: 'helpers.ludo.tip.six' } : null;
 }

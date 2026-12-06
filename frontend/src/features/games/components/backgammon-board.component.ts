@@ -2,7 +2,6 @@ import { untrack, createSignal, createMemo, createEffect, onMount, h, Show, For,
 
 import TableResult, { RESULT_OUT, RESULT_WAIT } from './table-result.component.ts';
 import TurnClock from './turn-clock.component.ts';
-import CoachLine from './coach-line.component.ts';
 import TablePlate from './table-plate.component.ts';
 import { missesOf, plateTag, withMisses } from './plate-tag.ts';
 import Button from '../../../shared/ui/button.ts';
@@ -17,7 +16,7 @@ import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
 import { diceOf, stage } from '../../../../../backend/src/contract.ts';
 import { BAR, OFF, type Hop } from '../../../../../backend/src/contract.ts';
-import { coachOf, hits, outcomeOf, reachOf } from '../../../engine/backgammon/helpers/backgammon.ts';
+import { hits, outcomeOf, reachOf } from '../../../engine/backgammon/helpers/backgammon.ts';
 import { createBackgammonTable, HOP_MS, type BackgammonTable, type Facts, type Invite } from '../../../engine/backgammon/backgammon-table.ts';
 import { feltOf, seedOf, type Felt, type Told } from '../../../engine/backgammon/backgammon-felt.ts';
 import { heardAt, wornOf } from '../../../engine/looks/table.ts';
@@ -284,9 +283,6 @@ export default function BackgammonBoard(props: { match: MatchView; events: Event
         const diceSaid = createMemo(() => { const viewNow = view(); return viewNow === null || over() || viewNow.dice.length === 0 || !landed()
             ? ''
             : locale.t('backgammon.dice', { dice: locale.list(viewNow.dice.map((face) => locale.n(face))) }); });
-        const tip = createMemo(() => { const viewNow = view(); const rowOfNow = rowOf(); const viewerNow = viewer(); return myTurn() && landed()
-            ? coachOf({ phase: viewNow!.phase, side: { me: [...rowOfNow(viewerNow)], them: [...rowOfNow(1 - viewerNow)] }, dice: viewNow!.dice, staged: hops(), doubling: viewNow!.doubling, cube: viewNow!.cube })
-            : null; });
         const saying = createMemo(() => ((): string =>
         {
             if (view() === null || over())
@@ -1527,11 +1523,7 @@ export default function BackgammonBoard(props: { match: MatchView; events: Event
                                     ),
                                     h('span', { class: 'sr-only' },
                                         () => locale.plural('backgammon.pips', plate().pips)
-                                    ),
-                                    Show({
-                                        get when() { return plate().seat === viewer(); },
-                                        children: () => CoachLine({ get tip() { return tip(); }, lamp: true })
-                                    })
+                                    )
                                 )
                             })
                         )

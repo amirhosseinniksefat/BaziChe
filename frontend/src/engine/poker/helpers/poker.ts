@@ -1,7 +1,6 @@
 import { rankOf } from '../../../../../backend/src/contract.ts';
 import { evaluate, type Category } from '../../../../../backend/src/contract.ts';
 import type { PokerBoard } from '../../core/match.ts';
-import type { Tip } from '../../core/tip.ts';
 
 export interface Named
 {
@@ -67,29 +66,4 @@ export function priceOf(view: PokerBoard, mine: number | undefined)
     const owe = playing(view, mine) && view.turn === mine ? view.toCall ?? 0 : 0;
 
     return owe > 0 ? { chips: owe, pot: view.pot } : null;
-}
-
-export function coachOf(view: PokerBoard, mine: number | undefined): Tip | null
-{
-    if (!playing(view, mine))
-    {
-        return null;
-    }
-
-    if (view.seats.some((row) => row.seat === mine && row.allIn))
-    {
-        return { key: 'helpers.poker.allIn' };
-    }
-
-    if (view.turn !== mine || view.toCall === undefined)
-    {
-        return null;
-    }
-
-    if (view.toCall === 0)
-    {
-        return { key: 'helpers.poker.free' };
-    }
-
-    return { key: view.minRaiseTo === undefined ? 'helpers.poker.facing.noRaise' : 'helpers.poker.facing', params: { chips: view.toCall } };
 }

@@ -1,7 +1,6 @@
 import { untrack, createSignal, createMemo, createEffect, onMount, h, Show, For, componentScope } from 'azerothjs';
 
 import CardFace from './card-face.component.ts';
-import CoachLine from './coach-line.component.ts';
 import TableResult, { RESULT_OUT, RESULT_WAIT } from './table-result.component.ts';
 import HokmSeat, { SIDE_TONE } from './hokm-seat.component.ts';
 import type { SeatMark } from './hokm-mark.component.ts';
@@ -11,7 +10,7 @@ import Icon from '../../../shared/icons/icon.component.ts';
 import { FACE_KEY, SUITS, SUIT_ICON, arrangeHand, rankOf, suitOf, type Suit } from '../data/cards.ts';
 import { aroundTable, type Chair } from './table-seats.ts';
 import { hokmOf } from '../../../engine/core/match.ts';
-import { coachOf, outcomeOf } from '../../../engine/hokm/helpers/hokm.ts';
+import { outcomeOf } from '../../../engine/hokm/helpers/hokm.ts';
 import { handRows } from '../../../engine/hokm/hokm-hand.ts';
 import { crossedSlop, insideRect, primaryPress } from '../../../engine/core/pointer.ts';
 import { BANNER_IN, BANNER_LEAST, BANNER_OUT, CARRY, COLLECT_GAP, DRAW_GAP, LIFT, NAMING, PLUS, SHUFFLE, TURN, TURN_GAP, dealGap, dealtIn, gatherOrder, openingPackets, restPackets, spanOf, type Packet } from '../../../engine/hokm/hokm-beats.ts';
@@ -417,14 +416,7 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
 
             return says === null ? null : locale.t(says.key);
         });
-        const tip = createMemo(() =>
-        {
-            const viewNow = view();
-            return viewNow === null || over() || (veiled() && viewNow.phase === 'trump')
-                ? null
-                : coachOf(viewNow, mine(), game().seats);
-        });
-        const following = createMemo(() => myTurn() && legal().size < (view()?.hand.length ?? 0) && !(hints().hintRules && tip() !== null));
+        const following = createMemo(() => myTurn() && legal().size < (view()?.hand.length ?? 0));
         const sortable = createMemo(() => (view()?.hand.length ?? 0) > 1 && !veiled());
         const inHand = createMemo(() =>
         {
@@ -2976,9 +2968,6 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
                                             )
                                         )
                                     })
-                                ),
-                                h('span', { class: 'contents', dir: () => locale.dir() },
-                                    CoachLine({ get tip() { return tip(); }, lamp: true })
                                 )
                             )
                         ),

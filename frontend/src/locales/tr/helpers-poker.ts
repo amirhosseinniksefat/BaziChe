@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'kız',
     'helpers.poker.rank.many.11': 'papaz',
     'helpers.poker.rank.many.12': 'as',
-    'helpers.poker.cost': 'Görmek {chips} tutar, pot ise {pot}.',
-    'helpers.poker.free': 'Görülecek bir şey yok, check yapmak sana hiçbir şeye mal olmaz.',
-    'helpers.poker.facing': 'Elde kalmanın bedeli {chips}: gör, üstüne arttır ya da pas geç.',
-    'helpers.poker.facing.noRaise': 'Elde kalmanın bedeli {chips}: gör ya da pas geç. Burada arttıramazsın.',
-    'helpers.poker.allIn': 'All-in oldun. Yatıracak bir şey kalmadı, gerisini kartlar belirleyecek.'
+    'helpers.poker.cost': 'Görmek {chips} tutar, pot ise {pot}.'
 };

@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'बेगमें',
     'helpers.poker.rank.many.11': 'बादशाह',
     'helpers.poker.rank.many.12': 'इक्के',
-    'helpers.poker.cost': '{pot} के पॉट के सामने कॉल करने में {chips} लगेंगे।',
-    'helpers.poker.free': 'कॉल करने को कुछ नहीं है, तो चेक करने में कुछ नहीं लगता।',
-    'helpers.poker.facing': 'खेल में बने रहने के लिए {chips} लगेंगे: कॉल करो, रेज़ करो, या फ़ोल्ड करो।',
-    'helpers.poker.facing.noRaise': 'खेल में बने रहने के लिए {chips} लगेंगे: कॉल करो या फ़ोल्ड करो। यहाँ तुम रेज़ नहीं कर सकते।',
-    'helpers.poker.allIn': 'तुम ऑल-इन हो। लगाने को कुछ नहीं बचा, तो बाक़ी फ़ैसला पत्ते करेंगे।'
+    'helpers.poker.cost': '{pot} के पॉट के सामने कॉल करने में {chips} लगेंगे।'
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { coachOf, goalsOf, handOf, movedTo, pieceFor, type LudoHappened } from '../src/engine/ludo/helpers/ludo.ts';
+import { goalsOf, movedTo, pieceFor } from '../src/engine/ludo/helpers/ludo.ts';
 import type { LudoBoard } from '../src/engine/core/match.ts';
 import { ludoEngine } from '../../backend/src/contract.ts';
 import { ludoApply as apply, ludoCreate as create } from '../../backend/src/contract.ts';
@@ -105,105 +105,6 @@ describe('the board a ludo move leaves', () =>
     });
 });
 
-describe('the rule that matters now', () =>
-{
-    const cases: { name: string; pieces: number[][]; die: number | null; turn?: number; recent?: LudoHappened[]; key: string | null }[] = [
-        { name: 'a full yard needs a six', pieces: [YARD, YARD], die: null, key: 'helpers.ludo.tip.yard' },
-        { name: 'a yard is full when everything else is home', pieces: [[56, 56, -1, -1], YARD], die: null, key: 'helpers.ludo.tip.yard' },
-        { name: 'a token on the track needs no reminder', pieces: [[10, -1, -1, -1], YARD], die: null, key: null },
-        { name: 'a six rolls again', pieces: [[10, -1, -1, -1], YARD], die: 6, key: 'helpers.ludo.tip.six' },
-        { name: 'a six that brings the last token home wins rather than rolling again', pieces: [[56, 56, 56, 50], YARD], die: 6, key: null },
-        { name: 'a six still rolls again when a token reaching home is not the last', pieces: [[56, 56, 50, 10], YARD], die: 6, key: 'helpers.ludo.tip.six' },
-        {
-            name: 'three sixes are old news once somebody has rolled since',
-            pieces: [[10, -1, -1, -1], [3, -1, -1, -1]],
-            die: null,
-            turn: 1,
-            recent: [{ e: 'roll', seat: 0 }, { e: 'pass', seat: 0, why: 'three-sixes' }, { e: 'roll', seat: 1 }],
-            key: null
-        },
-        {
-            name: 'three sixes are old news once the turn has come back',
-            pieces: [YARD, [3, -1, -1, -1]],
-            die: null,
-            recent: [{ e: 'pass', seat: 0, why: 'three-sixes' }],
-            key: 'helpers.ludo.tip.yard'
-        },
-        { name: 'an occupied star blocks the landing', pieces: [[5, -1, -1, -1], [34, -1, -1, -1]], die: 3, key: 'helpers.ludo.tip.star' },
-        { name: 'an occupied star takes precedence over the six reminder', pieces: [[2, -1, -1, -1], [34, -1, -1, -1]], die: 6, key: 'helpers.ludo.tip.star' },
-        { name: 'home needs the exact count', pieces: [[54, 10, -1, -1], YARD], die: 3, key: 'helpers.ludo.tip.exact' },
-        { name: 'the occupied home lane blocks a landing', pieces: [[50, 52, -1, -1], YARD], die: 2, key: 'helpers.ludo.tip.blocked' },
-        { name: 'an occupied square blocks a friendly token', pieces: [[10, 12, -1, -1], YARD], die: 2, key: 'helpers.ludo.tip.blocked' },
-        { name: 'a token on the start square holds the yard back', pieces: [[0, -1, -1, -1], YARD], die: 6, key: 'helpers.ludo.tip.start' },
-        {
-            name: 'an occupied star explains a pass',
-            pieces: [[5, -1, -1, -1], [34, -1, -1, -1]],
-            die: null,
-            turn: 1,
-            recent: [{ e: 'roll', seat: 0, die: 3 }, { e: 'pass', seat: 0, why: 'no-move' }],
-            key: 'helpers.ludo.tip.star'
-        },
-        {
-            name: 'an occupied star explains a blocked six',
-            pieces: [[2, 56, 56, 56], [34, -1, -1, -1]],
-            die: null,
-            turn: 1,
-            recent: [{ e: 'roll', seat: 0, die: 6 }, { e: 'pass', seat: 0, why: 'no-move' }],
-            key: 'helpers.ludo.tip.star'
-        },
-        {
-            name: 'a pass the exact count caused says nothing about blocks',
-            pieces: [[54, 56, 56, 56], YARD],
-            die: null,
-            turn: 1,
-            recent: [{ e: 'roll', seat: 0, die: 5 }, { e: 'pass', seat: 0, why: 'no-move' }],
-            key: null
-        },
-        { name: 'an ordinary roll needs no tip', pieces: [[10, -1, -1, -1], YARD], die: 3, key: null },
-        { name: 'nothing while somebody else plays', pieces: [[10, -1, -1, -1], [3, -1, -1, -1]], die: null, turn: 1, key: null },
-        {
-            name: 'somebody else\'s three sixes are theirs to read about',
-            pieces: [[10, -1, -1, -1], YARD],
-            die: null,
-            recent: [{ e: 'pass', seat: 1, why: 'three-sixes' }],
-            key: null
-        }
-    ];
-
-    for (const { name, pieces, die, turn, recent, key } of cases)
-    {
-        it(name, () =>
-        {
-            const state = position(pieces, die, turn ?? 0);
-
-            expect(coachOf(boardOf(state, 0), 0, state.players[state.turn].seat, recent ?? [])?.key ?? null).toBe(key);
-        });
-    }
-
-    it('explains a third six after the turn has already passed', () =>
-    {
-        const before = position([[10, -1, -1, -1], YARD], null, 0, 2);
-        const rolled = apply(before, { kind: 'roll', seat: 0, die: 6 });
-
-        if (!rolled.ok)
-        {
-            throw new Error(rolled.reason);
-        }
-
-        const after = rolled.state;
-
-        expect(after.turn).toBe(1);
-        expect(coachOf(boardOf(after, 0), 0, 1, rolled.events)?.key).toBe('helpers.ludo.tip.threeSixes');
-    });
-
-    it('says nothing to somebody watching', () =>
-    {
-        const state = position([YARD, YARD], null);
-
-        expect(coachOf(boardOf(state, null), undefined, 0, [{ e: 'pass', seat: 0, why: 'three-sixes' }])).toBeNull();
-    });
-});
-
 describe('a tap on any yard token means the yard token the server offered', () =>
 {
     it('maps every yard token to the one entry on offer', () =>
@@ -233,26 +134,21 @@ describe('a tap on any yard token means the yard token the server offered', () =
 
 describe('two against two', () =>
 {
-    const coached = (state: LudoState, mine: number, recent: readonly LudoHappened[] = []) =>
-        coachOf(boardOf(state, mine), mine, state.players[state.turn].seat, recent)?.key ?? null;
-
     describe('what a move may land on', () =>
     {
-        it('shows why a landing on a partner is unavailable', () =>
+        it('does not offer a landing on a partner', () =>
         {
             const state = pairs([[27, 5, -1, -1], YARD, [4, -1, -1, -1], YARD], 3);
             const board = boardOf(state);
 
-            expect(coached(state, 0)).toBe('helpers.ludo.tip.blocked');
             expect(board.moves).toEqual([1]);
             expect(movedTo(board, 0)).toBeNull();
         });
 
-        it('still sends home an opponent it lands on, and has nothing to coach about it', () =>
+        it('still sends home an opponent it lands on', () =>
         {
             const state = pairs([[27, -1, -1, -1], [17, -1, -1, -1], [10, -1, -1, -1], YARD], 3);
 
-            expect(coached(state, 0)).toBeNull();
             expect(moved(state, 0).events.map((event) => event.e)).toContain('capture');
         });
     });
@@ -283,44 +179,9 @@ describe('two against two', () =>
                 { e: 'enter', seat: 0, owner: 2, piece: 0 }
             ]);
         });
-
-        it('is told so when its fourth token comes home, on the roll a six earned and when the turn has passed', () =>
-        {
-            const six = moved(pairs([[56, 56, 56, 50], YARD, [10, -1, -1, -1], YARD], 6), 3);
-            const three = moved(pairs([[56, 56, 56, 53], YARD, [10, -1, -1, -1], YARD], 3), 3);
-
-            expect(six.state.turn).toBe(0);
-            expect(coached(six.state, 0, six.events)).toBe('helpers.ludo.tip.helping');
-            expect(three.state.turn).toBe(1);
-            expect(coached(three.state, 0, three.events)).toBe('helpers.ludo.tip.helping');
-            expect(coached(three.state, 2, three.events)).toBeNull();
-        });
-
-        it('is not told again on the turns after', () =>
-        {
-            const state = pairs([HOME, YARD, [10, -1, -1, -1], YARD], null);
-
-            expect(coached(state, 0, [{ e: 'roll', seat: 3, die: 2 }, { e: 'step', seat: 3, owner: 3 }])).toBeNull();
-            expect(coached(pairs([HOME, YARD, YARD, YARD], null), 0)).toBe('helpers.ludo.tip.yard');
-        });
-
-        it('rolls again on a six that brings its own fourth home, and wins on the one that brings the side\'s eighth', () =>
-        {
-            expect(coached(pairs([[56, 56, 56, 50], YARD, [10, -1, -1, -1], YARD], 6), 0)).toBe('helpers.ludo.tip.six');
-            expect(coached(pairs([[56, 56, 56, 50], YARD, HOME, YARD], 6), 0)).toBeNull();
-            expect(coached(pairs([HOME, YARD, [56, 56, 56, 50], YARD], 6), 0)).toBeNull();
-        });
-
-        it('has a pass explained by what stopped its partner\'s tokens, once the turn has gone', () =>
-        {
-            const state = pairs([HOME, [21, -1, -1, -1], [5, -1, -1, -1], YARD], null, 1);
-            const recent = [{ e: 'roll', seat: 0, die: 3 }, { e: 'pass', seat: 0, why: 'no-move' }];
-
-            expect(coached(state, 0, recent)).toBe('helpers.ludo.tip.star');
-        });
     });
 
-    it('agrees with the engine over whole games, never sends a partner home, and tells every seat when it starts moving its partner\'s tokens', () =>
+    it('agrees with the engine over whole games and never sends a partner home', () =>
     {
         const TOKEN: readonly GameEvent['e'][] = ['enter', 'step', 'home', 'capture'];
         let seed = 29;
@@ -332,7 +193,6 @@ describe('two against two', () =>
 
         let checked = 0;
         let helped = 0;
-        let handed = 0;
         let finished = 0;
 
         for (let game = 0; game < 6; game += 1)
@@ -343,8 +203,6 @@ describe('two against two', () =>
             {
                 const seat = state.players[state.turn].seat;
                 const board = boardOf(state);
-
-                expect(handOf(board, seat)?.seat, 'the browser and the server disagree about whose tokens the seat on turn moves').toBe(board.controls);
 
                 if (state.die === null)
                 {
@@ -385,15 +243,8 @@ describe('two against two', () =>
                     expect(board.moves.includes(token.piece) ? mapped : token.piece).toBe(token.piece);
                 }
 
-                const own = boardOf(after.state, seat).seats.find((one) => one.seat === seat)!;
-                const justHome = hand === seat && own.home === 4 && after.state.winner === null;
-                const told = coachOf(boardOf(after.state, seat), seat, after.state.players[after.state.turn].seat, after.events)?.key ?? null;
-
-                expect(told === 'helpers.ludo.tip.helping').toBe(justHome && after.events.some((event) => event.e === 'home'));
-
                 checked += 1;
                 helped += hand === seat ? 0 : 1;
-                handed += told === 'helpers.ludo.tip.helping' ? 1 : 0;
                 state = after.state;
             }
 
@@ -403,7 +254,6 @@ describe('two against two', () =>
         expect(checked).toBeGreaterThan(1000);
         expect(finished, 'a self-played team game did not end').toBe(6);
         expect(helped, 'no seat ever moved a token of its partner').toBeGreaterThan(0);
-        expect(handed, 'no seat was told its four were home').toBeGreaterThan(0);
     });
 });
 

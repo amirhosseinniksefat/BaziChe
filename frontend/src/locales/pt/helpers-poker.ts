@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'damas',
     'helpers.poker.rank.many.11': 'reis',
     'helpers.poker.rank.many.12': 'ases',
-    'helpers.poker.cost': 'Pagar custa {chips} para um pote de {pot}.',
-    'helpers.poker.free': 'Não tem nada para pagar, então passar não custa nada.',
-    'helpers.poker.facing': 'Custa {chips} para continuar: pague, aumente ou desista.',
-    'helpers.poker.facing.noRaise': 'Custa {chips} para continuar: pague ou desista. Aumentar não é possível para você aqui.',
-    'helpers.poker.allIn': 'Você está all-in. Não sobrou nada para apostar, então as cartas decidem o resto.'
+    'helpers.poker.cost': 'Pagar custa {chips} para um pote de {pot}.'
 };

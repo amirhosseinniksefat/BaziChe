@@ -42,7 +42,6 @@ export interface Settings
     voiceRate: number;
     hintMoves: boolean;
     hintOutcome: boolean;
-    hintRules: boolean;
     quickAsks: Record<string, unknown>;
     notify: boolean;
     /** Whether this device was asked, once, to turn notifications on (`notify-ask-strip`). */
@@ -100,7 +99,6 @@ export function defaultSettings(): Settings
         voiceRate: 1,
         hintMoves: true,
         hintOutcome: true,
-        hintRules: true,
         quickAsks: {},
         notify: false,
         notifyAsked: false,

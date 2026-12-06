@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'Фишка {n}: на {count} клетку', few: 'Фишка {n}: на {count} клетки', many: 'Фишка {n}: на {count} клеток', other: 'Фишка {n}: на {count} клетки' },
     'match.token.move.takes': { one: 'Фишка {n}: на {count} клетку и отправить фишку домой', few: 'Фишка {n}: на {count} клетки и отправить фишку домой', many: 'Фишка {n}: на {count} клеток и отправить фишку домой', other: 'Фишка {n}: на {count} клетки и отправить фишку домой' },
     'match.token.move.home': { one: 'Фишка {n}: на {count} клетку и в дом', few: 'Фишка {n}: на {count} клетки и в дом', many: 'Фишка {n}: на {count} клеток и в дом', other: 'Фишка {n}: на {count} клетки и в дом' },
-    'match.upright': 'В Лудо лучше играть вертикально. Поверни телефон, чтобы доска была больше.',
     'match.tokens': { one: '{count} фишка дома', few: '{count} фишки дома', many: '{count} фишек дома', other: '{count} фишки дома' },
     'match.you': 'Ты',
     'match.won.you': 'Ты победил.',

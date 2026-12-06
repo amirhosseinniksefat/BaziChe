@@ -1,5 +1,5 @@
-import { legalCards, trickWinner, worthKeeping } from '../../../../../backend/src/contract.ts';
-import { SUITS, suitOf } from '../../../../../backend/src/contract.ts';
+import { trickWinner } from '../../../../../backend/src/contract.ts';
+import { suitOf } from '../../../../../backend/src/contract.ts';
 import type { HokmBoard } from '../../core/match.ts';
 import type { Tip } from '../../core/tip.ts';
 
@@ -28,75 +28,4 @@ export function outcomeOf(card: number, view: Pick<HokmBoard, 'trick' | 'trump'>
     }
 
     return { key: trump ? 'helpers.hokm.ahead.trump' : 'helpers.hokm.ahead' };
-}
-
-function naming(hand: readonly number[]): Tip
-{
-    const counts = SUITS.map((suit) => hand.filter((card) => suitOf(card) === suit).length);
-    const most = Math.max(...counts);
-    const at = counts.indexOf(most);
-
-    return most === 0 || counts.lastIndexOf(most) !== at
-        ? { key: 'helpers.hokm.tip.name' }
-        : { key: `helpers.hokm.tip.name.${ SUITS[at] }` };
-}
-
-export function coachOf(view: Pick<HokmBoard, 'phase' | 'hakem' | 'turn' | 'trump' | 'hand' | 'trick' | 'offer'>, mine: number | undefined, seats: number): Tip | null
-{
-    if (mine === undefined)
-    {
-        return null;
-    }
-
-    if (view.phase === 'trump')
-    {
-        if (view.hakem === mine)
-        {
-            return naming(view.hand);
-        }
-
-        return { key: seats === 2 ? 'helpers.hokm.tip.wait.draw' : 'helpers.hokm.tip.wait' };
-    }
-
-    if (view.turn !== mine)
-    {
-        return null;
-    }
-
-    if (view.phase === 'discard')
-    {
-        return { key: 'helpers.hokm.tip.away' };
-    }
-
-    if (view.phase === 'draw')
-    {
-        if (view.offer === undefined || view.trump === undefined)
-        {
-            return null;
-        }
-
-        return { key: worthKeeping(view.offer, view.trump) ? 'helpers.hokm.tip.keep' : 'helpers.hokm.tip.pass' };
-    }
-
-    if (view.trick.length === 0)
-    {
-        return { key: 'helpers.hokm.tip.lead' };
-    }
-
-    const led = suitOf(view.trick[0]);
-    const legal = legalCards(view.hand, led);
-
-    if (legal.length < view.hand.length)
-    {
-        return { key: 'hokm.follow' };
-    }
-
-    if (legal.some((card) => suitOf(card) === led))
-    {
-        return null;
-    }
-
-    return view.hand.some((card) => suitOf(card) === view.trump)
-        ? { key: 'helpers.hokm.tip.trump' }
-        : { key: 'helpers.hokm.tip.discard' };
 }

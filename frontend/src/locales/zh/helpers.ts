@@ -8,13 +8,8 @@ export const helpers: Pick<Dictionary, keyof typeof reference> = {
     'helpers.movesHint': '高亮你现在可以移动的棋子和可出的牌。',
     'helpers.outcome': '说明这一步的结果',
     'helpers.outcomeHint': '在你确定之前，说明这一步是否会吃子、赢下这一墩或移出棋子。',
-    'helpers.rules': '规则教练',
-    'helpers.rulesHint': '针对当前关键规则的一句简短提示。',
-    'helpers.tip': '提示',
     'helpers.moves.show': '显示我可走的步',
     'helpers.moves.hide': '隐藏我可走的步',
     'helpers.outcome.show': '说明这一步的结果',
-    'helpers.outcome.hide': '不再说明这一步的结果',
-    'helpers.rules.show': '打开规则教练',
-    'helpers.rules.hide': '关闭规则教练'
+    'helpers.outcome.hide': '不再说明这一步的结果'
 };

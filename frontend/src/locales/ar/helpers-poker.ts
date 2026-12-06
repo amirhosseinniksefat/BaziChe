@@ -40,9 +40,5 @@ export const helpersPoker: Pick<Dictionary, keyof typeof reference> = {
     'helpers.poker.rank.many.10': 'البنت',
     'helpers.poker.rank.many.11': 'الشايب',
     'helpers.poker.rank.many.12': 'الآس',
-    'helpers.poker.cost': 'المجاراة تكلّف {chips} مقابل وعاء قيمته {pot}.',
-    'helpers.poker.free': 'لا شيء لتجاريه، فالتمرير لا يكلّفك شيئًا.',
-    'helpers.poker.facing': 'البقاء يكلّف {chips}: جارِ، أو ارفع فوقها، أو انسحب.',
-    'helpers.poker.facing.noRaise': 'البقاء يكلّف {chips}: جارِ أو انسحب. الرفع غير متاح لك هنا.',
-    'helpers.poker.allIn': 'دخلت بكل رقائقك. لم يبقَ ما تراهن به، والأوراق تحسم الباقي.'
+    'helpers.poker.cost': 'المجاراة تكلّف {chips} مقابل وعاء قيمته {pot}.'
 };

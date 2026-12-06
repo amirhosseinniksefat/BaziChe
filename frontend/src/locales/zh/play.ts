@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { other: '棋子 {n}：前进 {count} 格' },
     'match.token.move.takes': { other: '棋子 {n}：前进 {count} 格，并打回一枚棋子' },
     'match.token.move.home': { other: '棋子 {n}：前进 {count} 格，到达终点' },
-    'match.upright': '飞行棋竖屏玩最好。把手机竖过来，棋盘会更大。',
     'match.tokens': { other: '{count} 枚棋子到家' },
     'match.you': '你',
     'match.won.you': '你赢了。',

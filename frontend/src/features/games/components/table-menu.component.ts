@@ -79,12 +79,6 @@ export default function TableMenu(props: OverlayProps & {
                     icon: 'idea',
                     label: locale.t(current().hintOutcome ? 'helpers.outcome.hide' : 'helpers.outcome.show'),
                     run: () => settings.update({ hintOutcome: !current().hintOutcome })
-                },
-                {
-                    id: 'hint-rules',
-                    icon: 'idea',
-                    label: locale.t(current().hintRules ? 'helpers.rules.hide' : 'helpers.rules.show'),
-                    run: () => settings.update({ hintRules: !current().hintRules })
                 }
             ];
 

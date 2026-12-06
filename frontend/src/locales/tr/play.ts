@@ -310,7 +310,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'match.token.move': { one: 'Piyon {n}: {count} kare ilerlet', other: 'Piyon {n}: {count} kare ilerlet' },
     'match.token.move.takes': { one: 'Piyon {n}: {count} kare ilerlet ve bir piyonu başa gönder', other: 'Piyon {n}: {count} kare ilerlet ve bir piyonu başa gönder' },
     'match.token.move.home': { one: 'Piyon {n}: {count} kare ilerlet ve eve var', other: 'Piyon {n}: {count} kare ilerlet ve eve var' },
-    'match.upright': 'Ludo dik tutunca daha iyi oynanır. Daha büyük tahta için telefonunu çevir.',
     'match.tokens': { one: '{count} piyon evde', other: '{count} piyon evde' },
     'match.you': 'Sen',
     'match.won.you': 'Kazandın.',

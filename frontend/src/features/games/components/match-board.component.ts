@@ -1,12 +1,11 @@
 import { untrack, createMemo, createSignal, createEffect, onMount, h, For, Show, componentScope } from 'azerothjs';
 
 import BoardCanvas from './board-canvas.component.ts';
-import CoachLine from './coach-line.component.ts';
 import TableResult, { RESULT_WAIT } from './table-result.component.ts';
 import DieFace from './die-face.component.ts';
 import YardBadge from './yard-badge.component.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
-import { SHORT_MAX, useDevice } from '../../../shared/stores/device.store.ts';
+import { useDevice } from '../../../shared/stores/device.store.ts';
 import { useBoard, type EventBatch } from '../stores/match.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
 import { useSettings } from '../../account/stores/settings.store.ts';
@@ -24,8 +23,7 @@ import { heardAt } from '../../../engine/looks/table.ts';
 import { createSound, endCue, type SoundHandle } from '../../../engine/core/sound.ts';
 import { createPresenter, type Sight, type Table } from '../../../engine/core/stage/presenter.ts';
 import { createStage } from '../../../engine/core/stage/stage.ts';
-import { coachOf, goalsOf, pieceFor } from '../../../engine/ludo/helpers/ludo.ts';
-import type { Tip } from '../../../engine/core/tip.ts';
+import { goalsOf, pieceFor } from '../../../engine/ludo/helpers/ludo.ts';
 import { haptic } from '../../../shared/lib/haptics.ts';
 import { runtime } from '../../../shared/lib/runtime.ts';
 import { TOKENS_PER_PLAYER } from '../../../../../backend/src/contract.ts';
@@ -38,8 +36,6 @@ const HURRY_MS = 8000;
 const NOTHING: ReadonlySet<string> = new Set();
 
 const NO_GOALS: readonly BoardGoal[] = [];
-
-const UPRIGHT: Tip = { key: 'match.upright' };
 
 const SPENT = { 'no-move': 'match.stuck', 'three-sixes': 'match.sixes' } as const;
 
@@ -227,9 +223,6 @@ export default function MatchBoard(props: { match: MatchView; events: EventBatch
             corner: CORNER[chair.seat.colour] ?? 'top-left',
             colours: ludo().seats.filter((one) => one.side === chair.seat.side).map((one) => one.colour)
         })));
-        const sideways = createMemo(() => device.landscape() && device.height() <= SHORT_MAX);
-        const tip = createMemo(() => over() || !landed() ? null : coachOf(ludo(), mine(), game().turn, props.events.events.flatMap((event) => event.log.kind === 'ludo' ? event.log.moves : [])));
-        const advice = createMemo(() => tip() ?? (sideways() && !over() ? UPRIGHT : null));
         const winners = createMemo(() => ludo().seats
             .filter((seat) => game().players.some((player) => player.seat === seat.seat && player.result === 'won'))
             .map((seat) => seat.colour));
@@ -600,9 +593,6 @@ export default function MatchBoard(props: { match: MatchView; events: EventBatch
                                     })
                                 )
                             })
-                        ),
-                        h('div', { class: 'ludo-lamp', dir: () => locale.dir() },
-                            CoachLine({ get tip() { return advice(); }, lamp: true })
                         )
                     )
                 ),

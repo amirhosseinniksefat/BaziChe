@@ -1,6 +1,5 @@
 import { App, HttpError, NotFoundError, PayloadTooLargeError, json, mediaTypeOf, readRaw, type ErrorObserver, type RequestLogger, type RequestObserver } from '@azerothjs/http';
 import { manifestOf, register } from '@azerothjs/http/api';
-import { mountPages, type KitOptions } from '@azerothjs/kit';
 import type { Logger } from '@azerothjs/logger';
 import type { DataSource } from 'typeorm';
 
@@ -8,6 +7,7 @@ import { buildApi } from './api.ts';
 import { FILE_REFUSALS, FILE_SEALED_MOST } from './api/chat/chat.contract.ts';
 import { VOICE_FILE_MOST, VOICE_REFUSALS } from './api/chat/chat.contract.ts';
 import { avatarFile } from './api/profile/profile.contract.ts';
+import { mountClient } from './core/http/client.ts';
 import { sameSiteWrites } from './core/http/origin.ts';
 import { wellFormed } from './core/http/well-formed.ts';
 import type { Ports } from './api.ts';
@@ -32,10 +32,10 @@ export interface AppDeps
     ports?: Ports;
 
     /**
-     * Serving the built client from this process. Absent in development, where vite owns the
-     * browser and proxies `/api` here.
+     * The built client's directory, served from this process. Absent in development, where vite
+     * owns the browser and proxies `/api` here.
      */
-    pages?: KitOptions;
+    client?: string;
 }
 
 /**
@@ -132,7 +132,7 @@ export function buildApp(deps: AppDeps)
     register(app, api, { prefix: '/api' });
 
     // The manifest the browser's typed client is built from: method and path per route,
-    // projected from the same declaration registered above. `mountPages` can embed it in the
+    // projected from the same declaration registered above. `mountClient` embeds it in the
     // served page, which is why this route is only the fallback for a client that boots without
     // one (vite in development serves the page, so there is nothing to embed into).
     app.get('/api/_manifest', () => json(manifestOf(api)));
@@ -331,9 +331,9 @@ export function buildApp(deps: AppDeps)
     });
 
     // LAST. Its catch-all would otherwise shadow every route above it.
-    if (deps.pages !== undefined)
+    if (deps.client !== undefined)
     {
-        mountPages(app, deps.pages);
+        mountClient(app, deps.client, manifestOf(api));
     }
 
     return app;

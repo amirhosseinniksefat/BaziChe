@@ -10,7 +10,7 @@ description: Use when adding, moving or deciding where a file goes in frontend/s
 
 ```
 src/
-  app/            the entry and the shell: main.ts, App.ts, entry.server.ts, routes.ts,
+  app/            the entry and the shell: main.ts, App.ts, routes.ts,
                   shell/ (app shell, rail, bars, strips), pages/ (error, missing)
   features/<name>/  components/ pages/ stores/ services/ lib/ data/ routes.ts
   shared/         ui/ api/ crypto/ i18n/ lib/ data/ stores/ styles/ icons/
@@ -118,7 +118,7 @@ Chunk names come from file names. Renaming a file renames its chunk; moving it d
 The frontend runs as its own single-page app and, later, inside Tauri for Android, iOS, Windows and Linux.
 Keep what differs per platform in two places:
 
-- `app/`: the entries (`main.ts` for the browser, `entry.server.ts` for the server render). A Tauri entry
+- `app/`: the entry (`main.ts`, the browser's; the app is client-only, with no server render). A Tauri entry
   would be another file here, not a branch inside a feature.
 - `shared/api/`: where the server is. `api.ts` asks for `/api` and `realtime.source.ts` opens
   `/ws` on `window.location.host`, so both follow the page's origin. A shell served from `tauri://` needs
@@ -131,4 +131,4 @@ Keep what differs per platform in two places:
 | `npm run check --workspace frontend` | typechecks `frontend/` |
 | `npm run frontend:test` | every frontend spec, `boundaries.spec.ts` included |
 | `npx vitest run tests/boundaries.spec.ts` (in `frontend/`) | only the layer rules |
-| `npm run build` | the client, the server render and the budgets |
+| `npm run build` | the client and the budgets |

@@ -17,12 +17,12 @@
  * correct on first render and stale forever after. Both segmented controls shipped that way - the
  * selected pill stayed on whichever option was chosen when the control mounted, while `aria-pressed`
  * moved correctly, so the markup was right and only the paint was wrong. Nothing could see it: an
- * accessibility check reads the aria. This reads the emitted bundle, which is the only place the
- * difference exists.
- * It reads each binding whole: the bundle prints a class array over several lines, and a check that
- * read the line holding `setProp(` saw only its opening bracket. And it reads the class handed to an
- * element built inside a branch (`h("span", { class: [ ... ] })`), which is bound once the same way:
- * Badge's status pill kept the colour of its first status after the status changed in place.
+ * accessibility check reads the aria. This reads every `h()` call in `frontend/src`, where the
+ * binding is written as it is (the built bundle is minified, so its reads can no longer be told apart).
+ * It reads each binding whole: a class array is written over several lines, and a check that read
+ * one line saw only its opening bracket. And it reads the class handed to an element built inside a
+ * branch (`h('span', { class: [ ... ] })`), which is bound once the same way: Badge's status pill
+ * kept the colour of its first status after the status changed in place.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -37,7 +37,7 @@ import { KINDS } from './art/chess-set.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, '.dist-frontend');
 const ASSETS = join(DIST, 'assets');
-const SSR_ASSETS = join(ROOT, '.dist-server', 'assets');
+const SOURCES = join(ROOT, 'frontend', 'src');
 
 const KB = 1024;
 
@@ -46,8 +46,9 @@ const KB = 1024;
  * page waits on. It was 62 KB until the route table grew (63,493 bytes against 63,488 on
  * 2026-11-12): routes are in the entry by design, every lazy page a line of it.
  *
- * Where a real saving is: the framework's server renderers (`azerothjs/dist/renderer/ssr.js`,
- * `reactivity/ssr.js`) are in the browser's entry, which only a hydrating client should need.
+ * The app went client-only on 2026-12-06: `main.ts` mounts with `render()` in place of the kit's
+ * `bootClient`, which took hydration and the framework's server renderers out of the entry, and the
+ * first load measured 45.9 KB.
  */
 const INITIAL_BUDGET = 63 * KB;
 
@@ -465,23 +466,13 @@ const scanned = (source, from, stop) =>
 
 const valueAt = (source, from) => source.slice(from, scanned(source, from, (ch) => ch === ','));
 
-const regionAt = (source, index) =>
-{
-    const marked = source.lastIndexOf('//#region ', index);
-
-    return marked === -1 ? null : source.slice(marked + 10, source.indexOf('\n', marked));
-};
+const lineAt = (source, index) => source.slice(0, index).split('\n').length;
 
 const classesOf = (source) =>
 {
     const found = [];
 
-    for (const match of source.matchAll(/setProp\([\w$]+, "class", /g))
-    {
-        found.push({ at: match.index, wrapped: source.slice(Math.max(0, match.index - 20), match.index).endsWith('createEffect(() => '), value: valueAt(source, match.index + match[0].length) });
-    }
-
-    for (const match of source.matchAll(/\bh\("[\w-]+", \{/g))
+    for (const match of source.matchAll(/\bh\(\s*['"][\w-]+['"],\s*\{/g))
     {
         const open = match.index + match[0].length;
         const close = scanned(source, open, () => false);
@@ -530,33 +521,32 @@ const classesOf = (source) =>
     return found;
 };
 
-if (!existsSync(SSR_ASSETS))
+// Read from the source, where every `h()` call is written as it is: the build minifies its copy, so the
+// reads a binding makes can no longer be told apart there.
+const sourceFiles = readdirSync(SOURCES, { recursive: true })
+    .map((name) => String(name).replaceAll('\\', '/'))
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.spec.ts') && !name.endsWith('.d.ts'));
+
+for (const name of sourceFiles)
 {
-    problems.push(`${ SSR_ASSETS } is missing, so no class binding was read - this check cannot pass by finding nothing`);
-}
-else
-{
-    for (const name of readdirSync(SSR_ASSETS).filter((file) => file.endsWith('.js')))
+    const source = readFileSync(join(SOURCES, name), 'utf8');
+
+    for (const bind of classesOf(source))
     {
-        const source = readFileSync(join(SSR_ASSETS, name), 'utf8');
+        classBindsRead += 1;
 
-        for (const bind of classesOf(source))
+        const reads = bind.wrapped ? [] : readsIn(bind.value);
+
+        if (reads.length > 0)
         {
-            classBindsRead += 1;
-
-            const reads = bind.wrapped ? [] : readsIn(bind.value);
-
-            if (reads.length > 0)
-            {
-                problems.push(`${ regionAt(source, bind.at) ?? name } binds class once from ${ reads.join(', ') } - write it as class={ () => [ ... ] }`);
-            }
+            problems.push(`frontend/src/${ name }:${ lineAt(source, bind.at) } binds class once from ${ reads.join(', ') } - write it as class: () => [ ... ]`);
         }
     }
+}
 
-    if (classBindsRead === 0)
-    {
-        problems.push('no class binding was found in the SSR bundle, so this check measured nothing');
-    }
+if (classBindsRead === 0)
+{
+    problems.push(`no class binding was found under ${ SOURCES }, so this check measured nothing`);
 }
 
 const packNames = readdirSync(PACK_SOURCES).filter((name) => name.endsWith('.cues')).map((name) => name.slice(0, -'.cues'.length));

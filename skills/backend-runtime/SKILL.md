@@ -22,12 +22,19 @@ each stage is its own file in `backend/src/start/`:
 3. `startHub` (`start/hub.ts`): the realtime hub and the services it asks. It is built before the ports, which
    need it; it reads the ports and the monitor only when frames flow.
 4. The monitor and `buildPorts` (`core/compose.ts`).
-5. `startHttp` (`start/http.ts`): the SSR bundle (production only), `buildApp`, the pipeline, `serve`, and
+5. `startHttp` (`start/http.ts`): `buildApp` (with the built client in production), the pipeline, `serve`, and
    `attachRealtime` IMMEDIATELY after `serve` (an await between them lets an upgrade reach the page catch-all).
 6. `startJobs` (`start/jobs.ts`, see `backend-jobs`).
 7. The build watch: a new build under a running server makes it exit with 75 so a supervisor restarts it on the
    new files.
 8. `handleShutdownSignals`: jobs, then sockets with a close frame, then the database.
+
+## The built client (`core/http/client.ts`)
+
+The frontend is client-only: no server render and no prerender. In production `mountClient` serves
+`.dist-frontend` (hashed `/assets/` for a year), and any other navigation gets `index.html` at 200 with the api
+manifest spliced in; the client router draws its own not-found page. A missing file asked for by anything but a
+navigation stays a 404. In development vite serves the page.
 
 ## The pipeline (`start/http.ts`)
 
@@ -50,5 +57,5 @@ to the server. The full config is in `docs/operations/self-hosting.md`. What the
 
 ## What catches a mistake
 
-`backend/src/tests/app.spec.ts`, `core/http/tests/` (`build-watch`, `compression`, `rate-limit`, `ops`,
+`backend/src/tests/app.spec.ts`, `core/http/tests/` (`build-watch`, `client`, `compression`, `rate-limit`, `ops`,
 `origin`), `npm run backend:test:ws`, and `npm run build` itself (its budgets fail on size).

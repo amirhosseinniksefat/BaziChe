@@ -64,7 +64,7 @@ is `api/chat/`.
 5. A `// api/x` section in `contract.ts` (alphabetical).
 
 Binary or non-JSON endpoints (voice, chat files, avatars, `/api/healthz`) are raw routes in `backend/src/app.ts`;
-`mountPages` stays last there.
+`mountClient` (the built client) stays last there.
 
 ## Auth and errors
 

@@ -62,14 +62,14 @@ const chunkModules = (): Plugin =>
     };
 };
 
-export default defineConfig(({ command, isSsrBuild, mode }) =>
+export default defineConfig(({ command, mode }) =>
 {
     const api = command === 'serve' && mode !== 'test' ? `127.0.0.1:${ apiPort(mode) }` : '';
 
     return {
         // Components are plain TypeScript, so vite needs no compiler of its own. No spec imports a
         // stylesheet, so Tailwind is left out of the tests.
-        plugins: [...(mode === 'test' ? [] : [tailwindcss()]), shareOrigin(), ...(isSsrBuild === true ? [] : [chunkModules()])],
+        plugins: [...(mode === 'test' ? [] : [tailwindcss()]), shareOrigin(), chunkModules()],
 
         cacheDir: '../node_modules/.vite',
 
@@ -96,13 +96,6 @@ export default defineConfig(({ command, isSsrBuild, mode }) =>
             exclude: ['azerothjs', '@azerothjs/kit', '@azerothjs/devtools']
         },
 
-        // The SSR bundle (src/app/entry.server.ts) inlines its dependencies so .dist-server is ONE
-        // self-contained file the server can run with no client node_modules.
-        ssr:
-        {
-            noExternal: true
-        },
-
         build:
         {
             // `tools/budgets.mjs` is the real gate and measures what a visitor pays: gzip, per chunk,
@@ -114,7 +107,7 @@ export default defineConfig(({ command, isSsrBuild, mode }) =>
 
             assetsInlineLimit: (file: string) => file.endsWith('.cues') || file.endsWith('.bed') ? false : undefined,
 
-            rolldownOptions: isSsrBuild === true ? {} : {
+            rolldownOptions: {
                 output: {
                     codeSplitting: {
                         groups: [{ name: 'boot', tags: ['$initial'] }]

@@ -68,7 +68,7 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
 
 | Folder | Holds |
 |---|---|
-| `app/` | The entries (`main.ts`, `entry.server.ts`), `App.ts`, `routes.ts` (only spreads the features' routes), `shell/` (the frame every `/app` page sits in) and the error pages |
+| `app/` | The entry (`main.ts`), `App.ts`, `routes.ts` (only spreads the features' routes), `shell/` (the frame every `/app` page sits in) and the error pages |
 | `features/<name>/` | One feature (`account`, `admin`, `calls`, `channels`, `chat`, `donate`, `games`, `groups`, `market`, `notifications`, `shop`, `social`, `support`, `wallet`): `components/`, `pages/`, `stores/`, `services/`, `lib/`, `data/` as it needs them, and `routes.ts` |
 | `shared/` | What no one feature owns: `ui/`, `api/` (the client, the socket, the connection), `crypto/`, `i18n/`, `lib/`, `data/`, `stores/`, `styles/`, `icons/` |
 | `engine/` | The game tables: `core/` (stage, vfx, sound, motion, pointer, layout, bridge, scenes), `looks/`, and one folder per game |
@@ -80,7 +80,7 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
 |---|---|
 | `npm run check --workspace frontend` | typechecks the frontend |
 | `npm run frontend:test` | every frontend spec (`npx vitest run` in `frontend/` does the same) |
-| `npm run build` | the client, the server render and `tools/budgets.mjs` |
+| `npm run build` | the client and `tools/budgets.mjs` |
 
 ### Hard rules
 
@@ -99,5 +99,7 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
 - Only `shared/ui` builds HTML (its elements come from `shared/ui/tags.ts`, which nothing else imports). A
   feature's components and pages compose `shared/ui`'s pieces, with no element, `h()` or class of their own;
   the files that have moved are listed in `frontend/tests/ui-layer.spec.ts`, starting with the onboarding page.
+- The app is client-only: nothing renders or prerenders a page on the server. The backend serves the
+  built `index.html` for every navigation (`backend/src/core/http/client.ts`) and the browser renders it.
 - The server's address is decided only in `shared/api/`, so the app can also run as its own SPA and in a
   Tauri shell.

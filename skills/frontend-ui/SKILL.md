@@ -238,7 +238,7 @@ When you find one under a feature folder:
 
 - `npm run check --workspace frontend`: types.
 - `npx vitest run` in `frontend/`: specs (happy-dom).
-- `npm run build` at the root: the client, the server render, and `tools/budgets.mjs`, which fails on
+- `npm run build` at the root: the client and `tools/budgets.mjs`, which fails on
   oversized chunks and on unwrapped class binds.
 - Look at it: with the dev server running, open the page at a phone width (390px) and a desktop width, in
   both themes, in a right-to-left language (`fa`), and with reduced motion. Logical utilities

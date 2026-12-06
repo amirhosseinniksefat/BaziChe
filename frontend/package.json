@@ -9,7 +9,7 @@
     "scripts": {
         "dev": "azeroth dev",
         "check": "tsc --noEmit -p tsconfig.json",
-        "build": "vite build && vite build --ssr src/app/entry.server.ts --outDir ../.dist-server && azeroth-kit-prerender --entry ../.dist-server/entry.server.js --client ../.dist-frontend",
+        "build": "vite build",
         "test": "vitest run",
         "test:watch": "vitest",
         "test:shuffle": "vitest run --sequence.shuffle",

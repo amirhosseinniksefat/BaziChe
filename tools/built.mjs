@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const CLIENT = new URL('../.dist-frontend/', import.meta.url);
-const shell = readFileSync(new URL('shell.html', CLIENT));
+const shell = readFileSync(new URL('index.html', CLIENT));
 const id = createHash('sha256').update(shell).digest('hex').slice(0, 16);
 
 mkdirSync(new URL('.vite/', CLIENT), { recursive: true });

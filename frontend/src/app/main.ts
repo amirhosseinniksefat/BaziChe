@@ -1,4 +1,4 @@
-import { bootClient } from '@azerothjs/kit/client';
+import { render } from 'azerothjs';
 
 import App from './App.ts';
 import { watchChunks } from '../shared/lib/chunks.ts';
@@ -39,4 +39,13 @@ if (isLocale(lang) && lang !== 'en')
     await loadCatalogue(lang);
 }
 
-bootClient(App);
+const root = document.getElementById('root');
+
+if (root === null)
+{
+    throw new Error('index.html has no #root to mount the app into.');
+}
+
+// A client-only app: the server sends index.html as built, never rendered markup, so there is
+// nothing to hydrate.
+render(() => App({}), root);

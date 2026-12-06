@@ -22,7 +22,7 @@ jobs:
         working-directory: frontend
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "BaziChe" com.amirsefat.baziche --web-dir=dist
+          npx cap init "BaziChe" com.amirsefat.baziche --web-dir=../.dist-frontend
           npx cap add android
 
       - name: Point app at Railway server
@@ -32,7 +32,7 @@ jobs:
           import json
           with open('capacitor.config.ts') as f:
               content = f.read()
-          content = content.replace('webDir: \"dist\"', 'webDir: \"dist\",\n  server: { url: \"https://baziche-production.up.railway.app\", cleartext: false }')
+          content = content.replace('webDir: \"../.dist-frontend\"', 'webDir: \"../.dist-frontend\",\n  server: { url: \"https://baziche-production.up.railway.app\", cleartext: false }')
           with open('capacitor.config.ts', 'w') as f:
               f.write(content)
           "

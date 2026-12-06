@@ -36,7 +36,7 @@ export default function PersonCard(props: {
     {
         const locale = useLocale();
 
-        return article(() => `relative flex h-full flex-col items-center gap-2 rounded-panel p-4 text-center ${ PANEL_TONE.field }`,
+        return article(() => `relative flex h-full flex-col items-center gap-1.5 rounded-panel p-3 text-center ${ PANEL_TONE.field }`,
             Show({
                 get when() { return props.onPass !== undefined; },
                 // The button is placed by a frame of its own: its own class keeps it relative.
@@ -53,19 +53,19 @@ export default function PersonCard(props: {
             button(
                 {
                     type: 'button',
-                    class: 'group flex cursor-pointer flex-col items-center gap-2',
+                    class: 'group flex min-w-0 max-w-full cursor-pointer flex-col items-center gap-1.5',
                     'aria-haspopup': 'dialog',
                     onClick: () => props.onOpen()
                 },
                 Avatar({
                     get person() { return props.person; },
-                    size: 'xl',
+                    size: 'lg',
                     get presence() { return props.presence; }
                 }),
-                span('flex items-center gap-1.5',
+                span('flex min-w-0 max-w-full items-center gap-1',
                     span(
                         {
-                            class: 'max-w-[10rem] truncate text-ui-md font-semibold text-text transition-colors group-hover:text-accent',
+                            class: 'min-w-0 truncate text-ui-sm font-semibold text-text transition-colors group-hover:text-accent',
                             dir: 'auto',
                             'data-plate': () => props.plate
                         },

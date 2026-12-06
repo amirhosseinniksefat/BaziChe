@@ -107,7 +107,8 @@ export default function Suggestions(props: { layout: 'rail' | 'grid'; label: str
             children: () => For({
                 get each() { return people(); },
                 key: (person) => person.id,
-                children: (person) => h('div', { class: 'w-40 shrink-0 snap-start', ref: keep(person) }, card(person))
+                // Narrow, so a phone shows two and a bit, and the row says it goes on.
+                children: (person) => h('div', { class: 'w-28 shrink-0 snap-start', ref: keep(person) }, card(person))
             })
         });
     });

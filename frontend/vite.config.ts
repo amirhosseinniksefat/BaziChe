@@ -1,8 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import { isAbsolute, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEnv, type Plugin } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 import { DEV_PORT } from '../backend/src/dev/dev-origin.ts';
 
@@ -64,12 +63,11 @@ const chunkModules = (): Plugin =>
 
 export default defineConfig(({ command, mode }) =>
 {
-    const api = command === 'serve' && mode !== 'test' ? `127.0.0.1:${ apiPort(mode) }` : '';
+    const api = command === 'serve' ? `127.0.0.1:${ apiPort(mode) }` : '';
 
     return {
-        // Components are plain TypeScript, so vite needs no compiler of its own. No spec imports a
-        // stylesheet, so Tailwind is left out of the tests.
-        plugins: [...(mode === 'test' ? [] : [tailwindcss()]), shareOrigin(), chunkModules()],
+        // Components are plain TypeScript, so vite needs no compiler of its own.
+        plugins: [tailwindcss(), shareOrigin(), chunkModules()],
 
         cacheDir: '../node_modules/.vite',
 
@@ -145,20 +143,6 @@ export default defineConfig(({ command, mode }) =>
                 // `file:` junction's realpath needed and what made this config machine-specific.
                 allow: ['..']
             }
-        },
-
-        test:
-        {
-            environment: 'happy-dom',
-
-            // Every core, where the default leaves one idle. Files stay isolated: these specs share
-            // stores, and sharing a process between them fails differently from run to run.
-            maxWorkers: '100%',
-
-            // No unit test may reach the network. src/shared/api/api.ts fetches the route manifest at module
-            // load, so importing any store from a spec would otherwise open a real socket to a port
-            // nothing is listening on - and bury a genuine failure in connection noise.
-            setupFiles: ['./tests/setup.ts']
         }
     };
 });

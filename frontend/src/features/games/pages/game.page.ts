@@ -5,14 +5,12 @@ import GameHero from '../components/game-hero.component.ts';
 import LazyGameLooks from '../components/lazy-game-looks.component.ts';
 import PersonRecord from '../../social/components/person-record.component.ts';
 import WatchableList from '../components/watchable-list.component.ts';
-import Button from '../../../shared/ui/button.ts';
 import EmptyState from '../../../shared/ui/empty-state.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import Tabs from '../../../shared/ui/tabs.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { useAccount } from '../../account/stores/account.store.ts';
 import { useCatalogue } from '../stores/catalogue.store.ts';
-import { useLobby } from '../stores/lobby.store.ts';
 import { useRecord } from '../stores/record.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useShell } from '../../../shared/stores/shell.store.ts';
@@ -28,7 +26,6 @@ export default function GamePage()
         const locale = useLocale();
         const catalogue = useCatalogue();
         const account = useAccount();
-        const lobby = useLobby();
         const record = useRecord();
         const shell = useShell();
         const params = useParams();
@@ -75,16 +72,6 @@ export default function GamePage()
         {
             const gameNow = game();
             return gameNow === null ? null : catalogue.rules(gameNow.id);
-        });
-        const finding = createMemo(() =>
-        {
-            const gameNow = game();
-            return gameNow !== null && lobby.finding().includes(gameNow.id);
-        });
-        const playable = createMemo(() =>
-        {
-            const gameNow = game();
-            return gameNow !== null && catalogue.playable(gameNow.id);
         });
         const playMoney = createMemo(() =>
         {
@@ -156,31 +143,7 @@ export default function GamePage()
                                 )
                             })
                         )
-                    ),
-                    Show({
-                        get when() { return playable(); },
-                        children: () => h('div',
-                            {
-                                class: 'bleed-pad pointer-events-none fixed inset-x-0 bottom-(--nav-room) z-nav flex gap-2 py-3 sm:hidden [&>*]:pointer-events-auto'
-                            },
-                            Button({
-                                variant: 'primary',
-                                size: 'lg',
-                                leading: 'play',
-                                class: 'flex-1',
-                                get loading() { return finding(); },
-                                get onClick() { return quickPlay; },
-                                children: () => locale.t('app.nav.quickPlay')
-                            }),
-                            IconButton({
-                                icon: 'add',
-                                get label() { return locale.t('games.create'); },
-                                variant: 'outline',
-                                size: 'lg',
-                                get to() { return `/app/games/${ game()!.slug }/create`; }
-                            })
-                        )
-                    })
+                    )
                 )
             })
         });

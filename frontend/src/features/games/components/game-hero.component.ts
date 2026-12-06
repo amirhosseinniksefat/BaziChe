@@ -10,6 +10,7 @@ import Chip from '../../../shared/ui/chip.ts';
 import GameArt from './game-art.component.ts';
 import LiveStats from './live-stats.component.ts';
 import SeatCount from './seat-count.component.ts';
+import { createTable } from '../lib/create-table.ts';
 
 export default function GameHero(props: { game: Game; onQuickPlay: () => void })
 {
@@ -71,13 +72,14 @@ export default function GameHero(props: { game: Game; onQuickPlay: () => void })
                                 Icon({ name: 'clock', get size() { return 16; }, class: 'mt-0.5 shrink-0 text-muted' }),
                                 h('span', {}, () => shutLead())
                             ),
-                            children: () => h('div', { class: 'hidden flex-wrap gap-3 sm:flex' },
+                            // The two ways in, side by side and the same size, on every screen.
+                            children: () => h('div', { class: 'grid grid-cols-2 gap-3' },
                                 h('span', { class: 'glow-cta flex rounded-control' },
                                     Button({
                                         variant: 'primary',
                                         size: 'lg',
                                         leading: 'play',
-                                        icon: 'forward',
+                                        block: true,
                                         class: 'whitespace-nowrap',
                                         get loading() { return finding(); },
                                         onClick: () => props.onQuickPlay(),
@@ -88,17 +90,10 @@ export default function GameHero(props: { game: Game; onQuickPlay: () => void })
                                     variant: 'outline',
                                     size: 'lg',
                                     leading: 'add',
+                                    block: true,
                                     class: 'whitespace-nowrap',
-                                    get to() { return `/app/games/${ props.game.slug }/create`; },
+                                    onClick: () => createTable(props.game.id),
                                     children: () => locale.t('games.create')
-                                }),
-                                Button({
-                                    variant: 'outline',
-                                    size: 'lg',
-                                    leading: 'bag',
-                                    class: 'whitespace-nowrap',
-                                    get to() { return `/app/shop?for=${ props.game.id }`; },
-                                    children: () => locale.t('app.nav.shop')
                                 })
                             )
                         })

@@ -24,6 +24,7 @@ import type { GameId } from '../../../shared/data/games.ts';
 import { formatsWithin } from '../../games/data/tables.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { useCatalogue } from '../../games/stores/catalogue.store.ts';
+import { createTable } from '../../games/lib/create-table.ts';
 import { useGroupAdmin, type GroupMember } from '../stores/group-admin.store.ts';
 import { useGroups } from '../stores/groups.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -466,7 +467,7 @@ export default function GroupPage()
                                                     variant: 'outline',
                                                     leading: 'add',
                                                     block: true,
-                                                    get to() { return `/app/games/${ game() ?? '' }/create`; },
+                                                    onClick: () => { const gameNow = game(); if (gameNow !== null) { createTable(gameNow); } },
                                                     children: () => locale.t('groups.createGame')
                                                 })
                                             })

@@ -23,13 +23,7 @@
         "backend:migration:new": "npm run migration:new --workspace backend --",
         "frontend:test": "npm test --workspace frontend",
         "frontend:test:watch": "npm run test:watch --workspace frontend",
-        "tools:assets": "node tools/blender/build.mjs",
-        "tools:art": "node tools/art/chess.mjs && node tools/art/games.mjs && node tools/art/boards.mjs && node tools/art/poker.mjs && node tools/art/deck.mjs && node tools/art/raster.mjs",
-        "tools:sound": "node tools/art/sound.mjs",
-        "tools:voices": "node tools/art/look-sounds.mjs",
-        "tools:call-sounds": "node tools/art/call-sounds.mjs",
-        "tools:beds": "node tools/art/beds.mjs",
-        "tools:looks": "node tools/art/looks.mjs && node tools/art/profile-looks.mjs && node tools/art/table-looks.mjs"
+        "tools:assets": "node tools/blender/build.mjs"
     },
     "devDependencies": {
         "@azerothjs/cli": "2.1.0",

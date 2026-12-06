@@ -66,7 +66,7 @@ Known placements that the rules alone wouldn't give:
 | `api.ts`, `realtime.source.ts`, `connection.store.ts` | `shared/api/` | the one place that talks to the server |
 | keys, sealing, device id and state, recovery | `shared/crypto/` | chat, groups, calls and wallet all seal |
 | `match.ts` | `engine/core/` | the tables and the scenes read it |
-| the sound packs (`.cues`, `.bed`) | `engine/core/sound/` | `tools/art/*` and `tools/budgets.mjs` read that one folder |
+| the sound packs (`.cues`, `.bed`) | `engine/core/sound/` | `tools/budgets.mjs` reads that one folder |
 | toast host | `features/social/components/` | it reads the people store |
 | site header, footer, drawer | `features/account/components/` | they read the session |
 
@@ -99,7 +99,7 @@ export const supportAppRoutes: PageRoute[] = [
 in the first chunk, a board renderer leaves its own chunk, or a chunk outgrows its ceiling. It names files
 by path (`MUST_BE_LAZY`, the boards registry in `features/games/components/boards.ts`, the scene registry
 in `engine/core/scenes.ts`, the stage and vfx engines, the sound packs). When you move one of those files,
-update its path in `tools/budgets.mjs`, or the art tools under `tools/art/` for the sound packs.
+update its path in `tools/budgets.mjs`.
 
 Chunk names come from file names. Renaming a file renames its chunk; moving it doesn't.
 

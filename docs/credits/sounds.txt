@@ -1,6 +1,6 @@
 Sound sources
 
-Every file here is released under CC0 1.0 Universal:
+The recordings the table sounds (frontend/src/engine/core/sound/) are cut from are released under CC0 1.0 Universal:
 https://creativecommons.org/publicdomain/zero/1.0/
 
 From Kenney (kenney.nl):
@@ -39,8 +39,7 @@ From Wikimedia Commons, recorded by தகவலுழவன் (own work, 2011)
   https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg
 
 The looks' voices (frontend/src/engine/core/sound/looks/) and a call's sounds (frontend/src/engine/core/sound/
-calls.cues) are not recordings: every take is drawn by code, the looks' in tools/art/voices/ and
-written by tools/art/look-sounds.mjs, a call's by tools/art/call-sounds.mjs, and they are released
-under CC0 1.0 Universal like everything here.
+calls.cues) are not recordings: every take was drawn by code made here, and they are released under
+CC0 1.0 Universal like the rest.
 
 Credit is not required by the licence and is given anyway.

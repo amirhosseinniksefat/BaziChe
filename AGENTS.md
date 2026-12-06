@@ -89,7 +89,7 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
   moves down into `shared/`. `frontend/tests/boundaries.spec.ts` enforces this.
 - A feature's routes live in its `routes.ts`, each page behind `chunk(() => import(...))`; `app/routes.ts`
   only spreads them, with the `/app` catch-all last.
-- A file that `tools/budgets.mjs` or `tools/art/` names by path (the lazy rules, the boards and scene
+- A file that `tools/budgets.mjs` names by path (the lazy rules, the boards and scene
   registries, the stage, the vfx, the sound packs) moves with its path updated there too.
 - Moving a file is `git mv` and fixed imports, never a rename or a logic change in the same commit.
 - Style with Tailwind classes in the component. No new `.css` file and no new rule in `shared/styles/app.css`;

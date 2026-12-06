@@ -1,7 +1,8 @@
 # The looks, and how a collection is made
 
-Every look the shop sells is made here: drawn by our own generators from one palette a collection,
-moved by the effects engine, voiced by an offline synthesizer, and checked by the build. No look is
+Every look the shop sells is made here: drawn from one palette a collection, moved by the effects
+engine, voiced by sounds made in code, and checked by the build. The drawings and the sounds are
+committed files; the scripts that first wrote them are gone, so a new one is drawn by hand. No look is
 a recolour of another and no art or sound is third-party (SH-D12). This is where each part lives,
 what holds it, and the steps to add a collection. What the shop sells, who sees what and how a
 purchase works is the shop's design (`docs/design/2026-10-27-shop-design.md`); the engine that moves the effects is `docs/vfx.md`.
@@ -14,8 +15,7 @@ purchase works is the shop's design (`docs/design/2026-10-27-shop-design.md`); t
 | The collections the browser draws | `frontend/src/game/looks/frames.ts` (`FRAMES`) | `satisfies readonly ShopCollection[]`; that it names every one is kept by hand |
 | Its colours | `game/looks/palette.ts` (`PALETTES`) | `satisfies Record<ShopCollection, Palette>` |
 | Its light and its moments | `game/looks/`, a table a moment (*The motion*, below) | a `satisfies Record<…>` over the collections on every table, and `look-identity.spec.ts` |
-| Its voice | `tools/art/voices/<collection>.mjs`, written into `frontend/src/game/sound/looks/` | `VOICES` in `voices/index.mjs`, `LOOK_PACKS` in `game/sound-files.ts`, and the build |
-| Its shape language, for a collection on the legendary line | `tools/art/legendary/<collection>.mjs` | `LEGENDARY` in `legendary/index.mjs` |
+| Its voice | three packs in `frontend/src/engine/core/sound/looks/` | `LOOK_PACKS` in `engine/core/sound-files.ts`, and the build |
 | Its rules in the stylesheet | `frontend/src/styles/app.css` | the sheet specs in the server suite (*The stylesheet*, below) |
 
 No manifest gathers them. Each part lives with what reads it, and a collection with a part missing
@@ -37,12 +37,11 @@ light falls to where it does not.
 | `ink` | what is written on a surface, at 4.5:1 or more against every stop of it |
 | `die` | a die's face ramp and its pips, at 4.5:1 to each other |
 | `ground` | where its looks are shown |
-| `pattern` | its motif: `sparkle`, `girih`, `grid` and `filigree` are drawn by the tools themselves, and a legendary collection's names its own module (`lineOf`) |
+| `pattern` | its motif: `sparkle`, `girih`, `grid`, `filigree`, or a legendary collection's own |
 
 A pawn keeps its seat's colour as its body (`SEAT_RAMPS`, the Ludo board's own paint). Nothing
 measures a palette against those rules, so its contrasts are worked out as it is written. A die and a stack of chips are no file: a die is drawn from custom properties its palette
-gives (`DIE_PROPERTIES` in `dice.ts`), and chips from the tones of the shop's own chip
-(`chipTones` in `tools/art/look-parts.mjs`).
+gives (`DIE_PROPERTIES` in `dice.ts`), and chips from the tones of the shop's own chip.
 
 ## The motion
 
@@ -71,31 +70,28 @@ size and the voice its board plays it with; a new moment at a table is a new ent
 
 ## The drawings
 
-`npm run tools:looks` runs `tools/art/looks.mjs`, `profile-looks.mjs` and `table-looks.mjs`. Each writes
-SVG into `frontend/public/<folder>/`, and the build (`tools/budgets.mjs`) refuses a file that is
+Each drawing is an SVG in `frontend/public/<folder>/`, and the build (`tools/budgets.mjs`) refuses a file that is
 missing, one that no collection sells, and one over its folder's ceiling:
 
-| Folder | Drawn by | One for | Ceiling |
-|---|---|---|---|
-| `looks/` | `looks.mjs` | every look and bundle: the shop's own picture of it | 16 KB |
-| `sigils/` | `looks.mjs` | each collection's mark | 8 KB |
-| `frames/` | `profile-looks.mjs` | each collection, moving (SMIL) and a still twin (`<collection>-still`) | 20 KB |
-| `plates/` | `profile-looks.mjs` | each collection | 6 KB |
-| `covers/` | `profile-looks.mjs` | each collection | 24 KB |
-| `pawns/` | `table-looks.mjs`, on the board pawn's outline (`pawn-shape.mjs`) | each collection in each seat's colour (`<collection>-<seat>`) | 6 KB |
-| `decks/` | `table-looks.mjs` (`card-parts.mjs`) | each collection's faces, the standard indices kept | 96 KB |
-| `backs/` | `table-looks.mjs` (`card-back.mjs`) | each collection | 8 KB |
-| `yards/` | `table-looks.mjs` | each collection, the seat's colour showing through | 12 KB |
-| `felts/` | `table-looks.mjs` (`mat()`) | each collection, a round mat clipped to the cloth | 8 KB |
-| `checkers/` | `table-looks.mjs` | each collection's light and dark checker (`<collection>-light`, `-dark`) | 12 KB |
-| `homes/` | `table-looks.mjs` | each collection's home board, its six points | 16 KB |
-| `pieces/` | `table-looks.mjs` through `chess-looks.mjs`, on the classic set's footprint (`chess-set.mjs`) | each collection's twelve pieces (`<collection>-<w\|b><k\|q\|r\|b\|n\|p>`) | 12 KB |
+| Folder | One for | Ceiling |
+|---|---|---|
+| `looks/` | every look and bundle: the shop's own picture of it | 16 KB |
+| `sigils/` | each collection's mark | 8 KB |
+| `frames/` | each collection, moving (SMIL) and a still twin (`<collection>-still`) | 20 KB |
+| `plates/` | each collection | 6 KB |
+| `covers/` | each collection | 24 KB |
+| `pawns/` | each collection in each seat's colour (`<collection>-<seat>`) | 6 KB |
+| `decks/` | each collection's faces, the standard indices kept | 96 KB |
+| `backs/` | each collection | 8 KB |
+| `yards/` | each collection, the seat's colour showing through | 12 KB |
+| `felts/` | each collection, a round mat clipped to the cloth | 8 KB |
+| `checkers/` | each collection's light and dark checker (`<collection>-light`, `-dark`) | 12 KB |
+| `homes/` | each collection's home board, its six points | 16 KB |
+| `pieces/` | each collection's twelve pieces (`<collection>-<w\|b><k\|q\|r\|b\|n\|p>`) | 12 KB |
 
-The parts they share are `svg-parts.mjs`, `look-parts.mjs` (`clothOf`, `chipTones`, `motif`),
-`card-parts.mjs`, `card-back.mjs` and `suits.mjs`. A legendary collection's motif, emblem, crest,
-frame, cover, deck dress, back, pawn, checker rim, home board points and chess crowns come from its
-module in `tools/art/legendary/`; the four the shop opened with are drawn by the tools on their
-pattern. The classic drawings in `public/board/` are not touched by any of it.
+A legendary collection's motif, emblem, crest, frame, cover, deck dress, back, pawn, checker rim,
+home board points and chess crowns are its own shape language, drawn in that one collection's
+files. The classic drawings in `public/board/` are apart from all of it.
 
 Each drawing is looked at at four times its size and at a table at a phone's size before it is
 committed, and the walks keep screenshots of every collection at 3x.
@@ -119,15 +115,10 @@ build holds to a file in their folders. A chess set is twelve custom properties 
 
 ## The voices
 
-`npm run tools:voices` (`tools/art/look-sounds.mjs`) draws every take offline in Node, from nothing but
-code: one module a collection in `tools/art/voices/` (`VOICES` in `index.mjs`), over `dsp.mjs`
-(oscillators and FM, filtered noise, plucked strings, bells, granular crackle, a reverb, an echo,
-drive, a bit-crusher, envelopes). Every take is seeded from its collection, its moment and its
-number, so a build writes the same bytes every time. Each is levelled as `sound-levels.mjs`
-measures, by its loudest 10 ms in the band a phone's speaker plays, a number of decibels under the
-chess click as it sits in its pack (`MADE`); a table's moment sits further under, because it lies
-over the table's own foley and never replaces it. ffmpeg encodes them (MP3, mono, 64 kbps) into
-three packs a collection, one for each place a look is heard (`MOMENTS` in `game/sound-files.ts`):
+The takes are made in code, nothing recorded, and each is levelled by its loudest 10 ms in the band a phone's
+speaker plays, a number of decibels under the chess click as it sits in its pack; a table's moment
+sits further under, because it lies over the table's own foley and never replaces it. They are MP3,
+mono, 64 kbps, in three packs a collection, one for each place a look is heard (`MOMENTS` in `game/sound-files.ts`):
 
 | Place | Moments | Pack |
 |---|---|---|
@@ -140,7 +131,7 @@ backgammon the dice are `die`, a hit `capture`, an entry from the bar `spawn` an
 `pawn`; at chess a piece set down and castling are `pawn`, a capture and a mate `capture`, and a
 promotion `spawn`. A game's entrance is `spawn` at every table. A pack is fetched only where one of its looks is heard (`wear` on a sound handle),
 under the device's sound switch, and the celebration's one long take only where somebody wears that
-celebration. The build refuses a missing, stray or oversized pack (64 KB), and the credits (`tools/art/sound-src/LICENSE.txt`) say the takes
+celebration. The build refuses a missing, stray or oversized pack (64 KB), and the credits (`docs/credits/sounds.txt`) say the takes
 are made by code here and are CC0.
 
 ## Adding a collection
@@ -153,11 +144,10 @@ are made by code here and are CC0.
 3. `palette.ts`: its palette, held by hand to the rules of *The palette*.
 4. Its light and every moment: an entry in each table of *The motion*; `npm run check:full` lists each
    one missing.
-5. On the legendary line, its shape language: `tools/art/legendary/<collection>.mjs` in
-   `LEGENDARY`, its `pattern` the one its palette names.
-6. Its voice: `tools/art/voices/<collection>.mjs` in `VOICES`, and its three packs in `LOOK_PACKS`.
+5. Its drawings: one file in each folder of *The drawings*, under its folder's ceiling.
+6. Its voice: its three packs (*The voices*), and their names in `LOOK_PACKS`.
 7. Its rules in `app.css` (*The stylesheet*); the sheet specs name each one missing.
-8. `npm run tools:looks` and `npm run tools:voices`, then look at every drawing large and at a table, and hear
+8. Look at every drawing large and at a table, and hear
    every take beside what it plays with.
 9. `npm run build`: every art folder, every pack and the budgets.
 

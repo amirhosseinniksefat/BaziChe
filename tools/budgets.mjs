@@ -32,7 +32,8 @@ import { fileURLToPath } from 'node:url';
 import { BUNDLES, LOOKS, SHOP_COLLECTIONS } from '../backend/src/api/shop/shop.catalogue.ts';
 import { SEAT_RAMPS } from '../frontend/src/engine/looks/palette.ts';
 import { MOMENTS } from '../frontend/src/engine/core/sound-files.ts';
-import { KINDS } from './art/chess-set.mjs';
+/** A chess set's six kinds, the letters its piece files are named with. */
+const KINDS = ['p', 'r', 'b', 'n', 'q', 'k'];
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, '.dist-frontend');
@@ -560,7 +561,7 @@ const voiceSources = readdirSync(VOICE_SOURCES).filter((name) => name.endsWith('
 
 for (const voice of voiceNames.filter((name) => !voiceSources.includes(name)))
 {
-    problems.push(`the ${ voice } voices are missing from frontend/src/engine/core/sound/looks; npm run tools:voices draws them`);
+    problems.push(`the ${ voice } voices are missing from frontend/src/engine/core/sound/looks`);
 }
 
 for (const stray of voiceSources.filter((name) => !voiceNames.includes(name)))
@@ -637,7 +638,7 @@ for (const id of lookIds)
 
     if (!existsSync(path))
     {
-        problems.push(`looks/${ id }.svg is missing - run npm run tools:looks`);
+        problems.push(`looks/${ id }.svg is missing`);
     }
     else if (statSync(path).size > LOOK_BUDGET)
     {
@@ -669,7 +670,7 @@ const drawnIn = (folders) =>
 
             if (!existsSync(path))
             {
-                problems.push(`${ folder }/${ name }.svg is missing - run npm run tools:looks`);
+                problems.push(`${ folder }/${ name }.svg is missing`);
             }
             else if (statSync(path).size > budget)
             {

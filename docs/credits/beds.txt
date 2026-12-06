@@ -1,11 +1,10 @@
 Bed sources
 
-Every file here is released under CC0 1.0 Universal:
+The recordings the table beds (frontend/src/engine/core/sound/) are cut from are released under CC0 1.0 Universal:
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Each is the stretch of the original recording that its bed plays, kept so the bed can be built again,
-re-encoded as Ogg Vorbis. A piece of music is cut where its last four seconds sound as its first four
-do, because the player hands its loop over during them.
+Each bed is the stretch of the original recording below that it plays, re-encoded. A piece of
+music is cut where its last four seconds sound as its first four do, because the player hands its loop over during them.
 
 From OpenGameArt (opengameart.org), music whose page lists CC0 among its licences:
 

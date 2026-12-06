@@ -1,6 +1,6 @@
 /**
- * A chess board in a box of 1000 units: a walnut frame round the 64 squares. The art is drawn in
- * these units (`tools/art/chess.mjs`) and the page lays its pieces, marks and coordinates over the
+ * A chess board in a box of 1000 units: a walnut frame round the 64 squares. The art (`public/board/chess/`)
+ * is drawn in these units and the page lays its pieces, marks and coordinates over the
  * board in the same ones, as percentages of the box, so the two cannot disagree about a square.
  *
  * The reader's colour is at the foot. The board is turned round for whoever plays Black, never

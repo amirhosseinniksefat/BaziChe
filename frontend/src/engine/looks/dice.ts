@@ -20,7 +20,7 @@ const SHEEN = {
     oni: { gloss: 0.18, glowing: true }
 } as const satisfies Record<Collection, { gloss: number; glowing: boolean }>;
 
-/** A die in its collection's colours, as the shop draws it (`tools/art/looks.mjs`): its face, side, rim and pips. */
+/** A die in its collection's colours, as the shop's pictures draw it: its face, side, rim and pips. */
 export function dieDress(collection: Collection)
 {
     const { die, edge } = PALETTES[collection];

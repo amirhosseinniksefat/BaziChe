@@ -5,7 +5,7 @@ export type Ramp = readonly [lit: string, mid: string, dark: string];
 
 /**
  * A collection's colours and materials. Every one of its looks is drawn from these alone, in the
- * art `tools/art/looks.mjs` writes and at the tables, so a collection reads as one thing anywhere.
+ * shop's pictures and at the tables, so a collection reads as one thing anywhere.
  */
 export interface Palette
 {
@@ -34,7 +34,7 @@ export interface Palette
     /** Where its looks are shown. */
     ground: Ramp;
 
-    /** Its pattern; a legendary collection's is drawn by its own module in `tools/art/legendary/`. */
+    /** Its pattern; a legendary collection's is its own shape language. */
     pattern: 'sparkle' | 'girih' | 'grid' | 'filigree' | 'magma' | 'bolts' | 'stars' | 'fractures' | 'scales' | 'crystals' | 'feathers' | 'circuits';
 }
 
@@ -185,7 +185,7 @@ export const PALETTES = {
     }
 } as const satisfies Record<ShopCollection, Palette>;
 
-/** The Ludo seats' own paint (`PAINT` in `tools/art/boards.mjs`), which a set of pawns keeps as its body. */
+/** The Ludo seats' own paint (the colours `public/board/ludo` is painted in), which a set of pawns keeps as its body. */
 export const SEAT_RAMPS = {
     red: ['#FFB8A6', '#EF675E', '#AA3D43'],
     green: ['#92E5BE', '#23AF74', '#19714E'],

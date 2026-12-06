@@ -66,7 +66,7 @@ export default function LiveTables()
                         get people() { return handlesOf(row()).map((handle) => people.byHandle(handle)).filter((one) => one !== null); },
                         get total() { return row().taken; },
                         get who() { return `${ locale.n(row().taken) } / ${ locale.n(row().seats) } ${ locale.plural('watch.players', row().seats) }`; },
-                        get action() { return locale.t('watch.back'); }
+                        get action() { return locale.t('games.mine.back'); }
                     })
                 })
             })

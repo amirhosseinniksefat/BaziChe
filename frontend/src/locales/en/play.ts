@@ -211,6 +211,7 @@ export const play = {
     'watch.join': 'Watch',
     'watch.players': { one: 'player', other: 'players' },
     'games.mine.title': 'Your tables',
+    'games.mine.back': 'Back',
     'games.mine.playing': 'Playing',
     'games.mine.yourTurn': 'Your turn',
     'watch.page.title': 'Watch live games',

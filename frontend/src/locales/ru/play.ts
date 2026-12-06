@@ -214,6 +214,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'watch.join': 'Смотреть',
     'watch.players': { one: 'игрок', few: 'игрока', many: 'игроков', other: 'игрока' },
     'games.mine.title': 'Твои столы',
+    'games.mine.back': 'Назад',
     'games.mine.playing': 'Идёт игра',
     'games.mine.yourTurn': 'Твой ход',
     'watch.page.title': 'Смотреть игры вживую',

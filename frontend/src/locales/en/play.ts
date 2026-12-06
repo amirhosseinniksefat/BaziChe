@@ -623,8 +623,6 @@ export const play = {
     'voice.offeredTeam': 'Your team has a call of its own. Join to talk with your teammate.',
     'voice.team': 'At a table of two sides, only my teammate',
     'voice.teamHint': 'A team table you open gives each side a call of its own, and the other side hears nothing of it.',
-    'voice.tables': 'Open my tables with voice on',
-    'voice.tablesHint': 'Tables you open start with voice switched on, quick play included. Joining the call is still up to each player.',
     'voice.pushToTalk': 'Push to talk',
     'voice.pushToTalkHint': 'Your microphone is open only while you hold {key} or the talk button.',
     'voice.talkKey': 'Talk key',

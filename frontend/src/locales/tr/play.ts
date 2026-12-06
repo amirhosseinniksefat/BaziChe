@@ -626,8 +626,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'voice.offeredTeam': 'Takımının kendi görüşmesi var. Takım arkadaşınla konuşmak için katıl.',
     'voice.team': 'İki taraflı masada sadece takım arkadaşım',
     'voice.teamHint': 'Açtığın takım masasında her tarafın kendi görüşmesi olur, karşı taraf hiçbir şey duymaz.',
-    'voice.tables': 'Masalarımı ses açık olarak aç',
-    'voice.tablesHint': 'Açtığın masalar, hızlı oyun dahil, ses açık başlar. Görüşmeye katılmak yine her oyuncunun kendi kararı.',
     'voice.pushToTalk': 'Bas-konuş',
     'voice.pushToTalkHint': 'Mikrofonun sadece {key} tuşunu ya da konuş düğmesini basılı tutarken açık.',
     'voice.talkKey': 'Konuşma tuşu',

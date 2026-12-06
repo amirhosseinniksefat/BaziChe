@@ -844,16 +844,9 @@ export default function SettingsPage()
                                                 onChange: (checked) => settings.update({ voiceAutoJoin: checked })
                                             }),
                                             Toggle({
-                                                get checked() { return current().voiceTables; },
-                                                get label() { return locale.t('voice.tables'); },
-                                                get description() { return locale.t('voice.tablesHint'); },
-                                                onChange: (checked) => settings.update({ voiceTables: checked })
-                                            }),
-                                            Toggle({
                                                 get checked() { return current().voiceTeam; },
                                                 get label() { return locale.t('voice.team'); },
                                                 get description() { return locale.t('voice.teamHint'); },
-                                                get disabled() { return !current().voiceTables; },
                                                 onChange: (checked) => settings.update({ voiceTeam: checked })
                                             })
                                         ]

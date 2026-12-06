@@ -378,7 +378,7 @@ export const useLobby = createStore((): LobbyApi =>
                 return out;
             }
 
-            const search = client.tables.quick({ input: { game, ...ask, voice: catalogue.defaults(game).voice, ...paid } })
+            const search = client.tables.quick({ input: { game, ...ask, voice: 'off', ...paid } })
                 .then(async (table) =>
                 {
                     await revalidate();

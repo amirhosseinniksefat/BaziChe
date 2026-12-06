@@ -626,8 +626,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'voice.offeredTeam': '你的队伍有自己的通话。加入后可以和队友聊天。',
     'voice.team': '在分两方的桌子上，只和我的队友通话',
     'voice.teamHint': '你开的组队桌会给每一方一个独立的通话，另一方什么也听不到。',
-    'voice.tables': '我开的桌子默认打开语音',
-    'voice.tablesHint': '你开的桌子（包括快速匹配）会默认打开语音。是否加入通话仍由每位玩家决定。',
     'voice.pushToTalk': '按键说话',
     'voice.pushToTalkHint': '只有按住 {key} 或说话按钮时，你的麦克风才会打开。',
     'voice.talkKey': '说话键',

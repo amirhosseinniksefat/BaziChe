@@ -135,7 +135,8 @@ export const useCatalogue = createStore((): CatalogueApi =>
                 seats,
                 target: rules.targets[0] ?? 0,
                 teams: teamsOf(rules.partners, seats, false),
-                voice: useSettings().settings().voiceTables ? (useSettings().settings().voiceTeam ? 'team' : 'table') : 'off'
+                // A table somebody opens starts with voice on; they switch it off on the form if they want quiet.
+                voice: useSettings().settings().voiceTeam ? 'team' : 'table'
             };
         },
 

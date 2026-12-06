@@ -626,8 +626,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'voice.offeredTeam': 'Ton équipe a son propre appel. Rejoins-le pour parler avec ton coéquipier.',
     'voice.team': 'À une table à deux camps, seulement mon coéquipier',
     'voice.teamHint': 'Une table en équipes que tu ouvres donne à chaque camp son propre appel, et l’autre camp n’en entend rien.',
-    'voice.tables': 'Ouvrir mes tables avec le vocal activé',
-    'voice.tablesHint': 'Les tables que tu ouvres démarrent avec le vocal activé, partie rapide comprise. Rejoindre l’appel reste le choix de chaque joueur.',
     'voice.pushToTalk': 'Appuyer pour parler',
     'voice.pushToTalkHint': 'Ton micro n’est ouvert que pendant que tu maintiens {key} ou le bouton pour parler.',
     'voice.talkKey': 'Touche pour parler',

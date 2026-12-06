@@ -20,7 +20,6 @@ export interface Settings
     voiceStartMuted: boolean;
     voiceAutoJoin: boolean;
     voiceVolume: number;
-    voiceTables: boolean;
     voiceTeam: boolean;
     voicePushToTalk: boolean;
     voiceTalkKey: string;
@@ -80,7 +79,6 @@ export function defaultSettings(): Settings
         voiceStartMuted: false,
         voiceAutoJoin: true,
         voiceVolume: 1,
-        voiceTables: false,
         voiceTeam: false,
         voicePushToTalk: false,
         voiceTalkKey: 'KeyV',

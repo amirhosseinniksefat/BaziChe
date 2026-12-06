@@ -38,9 +38,10 @@ app  ->  features  ->  shared, engine
   chunk, which moves code into the first paint. Don't add an `index.ts` until that is done.
 - Two layers that need each other: move the piece both use down into `shared/`. Never import upward.
 
-`frontend/tests/boundaries.spec.ts` reads `src/` as text and fails on every one of these, on any import of
-the old file-kind folders (`components/`, `pages/`, `stores/`, `services/`, `lib/`, `data/`, `game/`,
-`icons/`, `styles/` at the top of `src/`), and on an import of a file that isn't there.
+Nothing checks these for you, so hold to them by hand: no import upward, no import of the old file-kind
+folders (`components/`, `pages/`, `stores/`, `services/`, `lib/`, `data/`, `game/`, `icons/`, `styles/` at
+the top of `src/`), and no import of a file that isn't there (`npm run check --workspace frontend` catches
+that last one).
 
 ## Placing a file
 
@@ -106,11 +107,11 @@ Chunk names come from file names. Renaming a file renames its chunk; moving it d
 ## Moving files
 
 1. `git mv` the file, keeping its name. No logic change, no export renamed in the same commit.
-2. Rewrite every relative import of it in `frontend/src`, `frontend/tests`, `tools/` and `backend/src`
+2. Rewrite every relative import of it in `frontend/src`, `tools/` and `backend/src`
    (a backend spec reads `frontend/src/shared/icons` and the games' table rules), and its own imports.
-   Search for the old path as a string too: `new URL('./x', import.meta.url)`, `vi.mock('...')` and the
-   tools' `join(...)` paths.
-3. Check: `npm run check --workspace frontend`, `npm run frontend:test`, and `npm run build` when a lazy
+   Search for the old path as a string too: `new URL('./x', import.meta.url)` and the tools' `join(...)`
+   paths.
+3. Check: `npm run check --workspace frontend`, and `npm run build` when a lazy
    file, a route or the engine moved.
 
 ## The platforms it runs on
@@ -129,6 +130,4 @@ Keep what differs per platform in two places:
 | Command | What it does |
 |---|---|
 | `npm run check --workspace frontend` | typechecks `frontend/` |
-| `npm run frontend:test` | every frontend spec, `boundaries.spec.ts` included |
-| `npx vitest run tests/boundaries.spec.ts` (in `frontend/`) | only the layer rules |
 | `npm run build` | the client and the budgets |

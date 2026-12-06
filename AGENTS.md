@@ -79,14 +79,13 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
 | Command | What it does |
 |---|---|
 | `npm run check --workspace frontend` | typechecks the frontend |
-| `npm run frontend:test` | every frontend spec (`npx vitest run` in `frontend/` does the same) |
 | `npm run build` | the client and `tools/budgets.mjs` |
 
 ### Hard rules
 
 - `app` imports `features`, which import `shared` and `engine`; `engine` may import `shared`. `shared/` and
   `engine/` never import a feature or `app/`, and no feature imports `app/`. A piece two layers both need
-  moves down into `shared/`. `frontend/tests/boundaries.spec.ts` enforces this.
+  moves down into `shared/`.
 - A feature's routes live in its `routes.ts`, each page behind `chunk(() => import(...))`; `app/routes.ts`
   only spreads them, with the `/app` catch-all last.
 - A file that `tools/budgets.mjs` names by path (the lazy rules, the boards and scene
@@ -98,7 +97,7 @@ the user sees, load `frontend-ui`, and for which piece, colour, button, spacing,
   places or more, in one feature or across features, is one piece reused, never two copies.
 - Only `shared/ui` builds HTML (its elements come from `shared/ui/tags.ts`, which nothing else imports). A
   feature's components and pages compose `shared/ui`'s pieces, with no element, `h()` or class of their own;
-  the files that have moved are listed in `frontend/tests/ui-layer.spec.ts`, starting with the onboarding page.
+  the app moves over a file at a time, starting with the onboarding page.
 - The app is client-only: nothing renders or prerenders a page on the server. The backend serves the
   built `index.html` for every navigation (`backend/src/core/http/client.ts`) and the browser renders it.
 - The server's address is decided only in `shared/api/`, so the app can also run as its own SPA and in a

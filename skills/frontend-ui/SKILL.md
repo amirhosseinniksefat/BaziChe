@@ -88,30 +88,29 @@ export default function SeatPage()
 `Button`, `Panel`, ...) and never write an element, `h()` or a class of their own. When a page needs
 something `shared/ui` doesn't have, add the piece there, knowing nothing of the feature, and use it.
 
-The app moves over a file at a time. A file that has moved is listed in `COMPOSED` in
-`frontend/tests/ui-layer.spec.ts`, which fails if it imports `h`, calls `h()`, imports `tags.ts` or
-writes `class:`; `features/account/pages/onboarding.page.ts` is the first. A file not yet moved may still
-use `h()`; move it when you are changing it anyway, and add it to the list.
+The app moves over a file at a time. A file that has moved imports no `h`, calls no `h()`, imports no
+`tags.ts` and writes no `class:`; `features/account/pages/onboarding.page.ts` is the first. A file not yet
+moved may still use `h()`; move it when you are changing it anyway. Nothing checks this for you.
 
 ### What a composed file may use
 
 - `azerothjs` itself, apart from `h`: signals, memos, `onMount`, `useHead`, `useNavigate`, `useQuery`,
   and `Show`, `For` and `Switch`/`Match` for what appears when.
 - Stores, services and `lib/` code, as any file of its feature may.
-- Calls to `shared/ui` pieces and to other components, a feature's own included. The spec reads only
-  the file's own text, so calling a component that has not moved yet is allowed.
+- Calls to `shared/ui` pieces and to other components, a feature's own included. The rule is about the
+  file's own text, so calling a component that has not moved yet is allowed.
 - A component imported on demand: `import()` it the first time it is needed, keep it in a plain `let`
   with a flag that says it has arrived, and render it in a `Show` (the onboarding's wallet dialog).
   Not in a signal, because a setter treats a bare function as an updater and calls it.
 
-What fails `ui-layer.spec.ts`:
+What a composed file never does:
 
 - Importing `h`, even for one element, or importing `tags.ts`.
-- Any `class:`, also one handed to a piece (`Icon({ name, class: 'text-faint' })`). The spec does not
-  tell a prop from an element. A look the page needs is a key on the piece (`look`, `size`, `tone`):
+- Any `class:`, also one handed to a piece (`Icon({ name, class: 'text-faint' })`), prop or element
+  alike. A look the page needs is a key on the piece (`look`, `size`, `tone`):
   add the key and its classes in `shared/ui`, then pass the key.
 
-An element's attributes follow the same road, though the spec does not check them: `id`, `name`,
+An element's attributes follow the same road: `id`, `name`,
 `autocomplete` and the like are props of the piece, which puts them on its element
 (`TextField({ id: 'ob-name', autocomplete: 'nickname' })`).
 
@@ -119,7 +118,7 @@ An element's attributes follow the same road, though the spec does not check the
 
 A UI piece builds its elements with the tags, not `h()`. Each one is `h()` with its name filled in, and
 its first argument is the element's class or its props, never a child. Nothing outside `shared/ui` may
-import them (`ui-layer.spec.ts`).
+import them.
 
 ```ts
 import { cx, div, h2, span } from './tags.ts';
@@ -135,7 +134,7 @@ const marquee = tag('marquee')                        // a tag the file does not
 - A class list in an array replaces `[...].join(' ')` and `.filter(Boolean).join(' ')`, in the head or in
   `class:`. `cx(...)` is the same join for a place that wants the string.
 - A class that reads a signal is a function, in the head as anywhere: `div(() => (open() ? 'a' : 'b'))`.
-  `div(open() ? 'a' : 'b')` is written once and never again; `tests/tags.spec.ts` refuses it.
+  `div(open() ? 'a' : 'b')` is written once and never again.
 - A piece's props follow the house rule: a reactive one is a getter at the call
   (`get value() { return name(); }`), read inside a `() =>`; a size or a look is a key of a fixed map
   (`size: 'md'`, `look: 'primary'`), never a class handed in.
@@ -197,7 +196,7 @@ Only these, and only when the rule above cannot express it:
 
 `shared/styles/app.css` only shrinks. When you change a component that still has rules there, move them onto the
 element as utilities and delete the rules, then check the selector is not used anywhere else
-(`grep -rn "the-class" frontend/src frontend/tests`). Don't add an `import './x.css'` to a component, and
+(`grep -rn "the-class" frontend/src`). Don't add an `import './x.css'` to a component, and
 don't add `@import` lines to `shared/styles/styles.css`.
 
 ## Where a component lives
@@ -230,14 +229,13 @@ when you find a second copy, merge the two before changing either.
 When you find one under a feature folder:
 
 1. `git mv` it into `shared/ui/`, keeping its file name.
-2. Rewrite every relative import of it in `frontend/src` and `frontend/tests`, and its own imports.
+2. Rewrite every relative import of it in `frontend/src`, and its own imports.
 3. Strip the feature out of it: copy it receives as a prop, not a locale key it chose itself.
-4. Run `npm run check --workspace frontend`, then `npx vitest run` in `frontend/`.
+4. Run `npm run check --workspace frontend`.
 
 ## Checking a change
 
 - `npm run check --workspace frontend`: types.
-- `npx vitest run` in `frontend/`: specs (happy-dom).
 - `npm run build` at the root: the client and `tools/budgets.mjs`, which fails on
   oversized chunks and on unwrapped class binds.
 - Look at it: with the dev server running, open the page at a phone width (390px) and a desktop width, in

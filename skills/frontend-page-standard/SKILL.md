@@ -14,7 +14,7 @@ Read the model page before you start: it is short, and every rule below points a
 
 - **Composed, never drawn.** The page is built only from `shared/ui` pieces: no `h()`, no tag from
   `tags.ts`, no `class:`. When a piece is missing, add it to `shared/ui` (knowing nothing of the
-  feature), then use it. Add the page to `COMPOSED` in `frontend/tests/ui-layer.spec.ts` so it stays that way.
+  feature), then use it.
 - **A doc comment that says why.** Above the component: who lands here, what each action does, and
   any state the page must keep (the model says why it never signs in by itself).
 - **A title.** `useHead({ title: () => \`${ locale.t('<page>.title') } · ${ locale.t('brand.name') }\` })`,
@@ -90,8 +90,8 @@ a piece that takes `src`, with its `width` and `height` written down; every icon
 The page is done when every line below holds, checked, not assumed:
 
 1. Each rule in sections 1 to 5 holds; the one primary is the only one in view.
-2. `npm run check --workspace frontend`, then in `frontend/`: `npx vitest run tests/ui-layer.spec.ts
-   tests/boundaries.spec.ts` and the page's own specs.
+2. `npm run check --workspace frontend`, and a read of the page's file: no `h()`, no `tags.ts`, no `class:`,
+   no import upward (nothing checks these for you).
 3. Screenshots, looked at: 390×844 and 360×640 (a small phone, the column scrolls instead of
    squeezing), 1440×900, Persian (`fa`, right to left: labels, fields and rows start on the right),
    the error state (press the primary with the field empty), and every capped field at its `maxlength`,

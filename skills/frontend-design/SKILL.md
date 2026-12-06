@@ -294,4 +294,4 @@ grouping readable without any lines.
 4. Nothing pressable is under 44px with `coarse:`.
 5. Look at it with the dev server: 390px wide and desktop, dark and light, `fa` (right-to-left),
    and a long name in every text slot.
-6. `npm run check --workspace frontend`, then `npx vitest run` in `frontend/`.
+6. `npm run check --workspace frontend`.

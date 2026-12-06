@@ -28,6 +28,9 @@ import type { PlayerRecord } from '../../../shared/api/api.ts';
 
 const WIN_RATE_NEEDS = 1;
 
+/** One number with its label: a small card of its own on a phone, a plain cell in a row on a wider screen. */
+const STAT = 'min-w-0 rounded-tile border border-line bg-field px-3 py-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0';
+
 const TALLY_LABELS: Record<string, 'record.tally.rolls' | 'record.tally.captures' | 'record.tally.home'> = {
     rolls: 'record.tally.rolls',
     captures: 'record.tally.captures',
@@ -70,46 +73,46 @@ export default function RecordStrip(props: { record: PlayerRecord })
                         h('span', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.rating'))
                     )
                 ),
-                h('dl', { class: 'grid grid-cols-2 gap-x-4 gap-y-2 @xs:grid-cols-3' },
-                    h('div', { class: 'min-w-0' },
+                h('dl', { class: 'grid grid-cols-2 gap-2 @xs:grid-cols-3 sm:gap-x-4 sm:gap-y-2' },
+                    h('div', { class: STAT },
                         h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.played')),
                         h('dd', { class: 'tally text-ui-md font-semibold text-text' },
                             () => locale.n(props.record.played)
                         )
                     ),
-                    h('div', { class: 'min-w-0' },
+                    h('div', { class: STAT },
                         h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.won')),
                         h('dd', { class: 'tally text-ui-md font-semibold text-text' }, () => locale.n(props.record.won))
                     ),
                     Show({
                         get when() { return drew(); },
-                        children: () => h('div', { class: 'min-w-0' },
+                        children: () => h('div', { class: STAT },
                             h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.drawn')),
                             h('dd', { class: 'tally text-ui-md font-semibold text-text' }, () => draws())
                         )
                     }),
                     Show({
                         get when() { return rate() !== null; },
-                        children: () => h('div', { class: 'min-w-0' },
+                        children: () => h('div', { class: STAT },
                             h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.winRate')),
                             h('dd', { class: 'text-ui-md font-semibold text-text' },
                                 () => locale.t('record.percent', { value: locale.n(rate()!) })
                             )
                         )
                     }),
-                    h('div', { class: 'min-w-0' },
+                    h('div', { class: STAT },
                         h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.streak')),
                         h('dd', { class: 'tally text-ui-md font-semibold text-text' },
                             () => locale.n(props.record.streak)
                         )
                     ),
-                    h('div', { class: 'min-w-0' },
+                    h('div', { class: STAT },
                         h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.best')),
                         h('dd', { class: 'tally text-ui-md font-semibold text-text' },
                             () => locale.n(props.record.bestStreak)
                         )
                     ),
-                    h('div', { class: 'min-w-0' },
+                    h('div', { class: STAT },
                         h('dt', { class: 'text-ui-2xs text-faint' }, () => locale.t('record.peak')),
                         h('dd', { class: 'tally text-ui-md font-semibold text-text' },
                             () => locale.n(props.record.peak)

@@ -30,6 +30,20 @@ export default function GamesPage()
                 PageHeader({
                     get title() { return locale.t('app.nav.games'); },
                     get lead() { return lead() === '' ? undefined : lead(); },
+                    // Who is playing right now, on the title's own line.
+                    beside: h('span',
+                        {
+                            'data-counts': true,
+                            class: () => [ 'flex items-center gap-2 text-ui-sm text-muted', counted() ? '' : 'invisible' ].filter(Boolean).join(' '),
+                            'aria-hidden': () => !counted()
+                        },
+                        h('span', { class: 'live-dot h-2 w-2', 'aria-hidden': 'true' }),
+                        h('span', {},
+                            h('span', { class: 'tally font-semibold text-text' }, () => locale.n(totals().playersOnline)),
+                            ' ',
+                            () => locale.t('games.live.online')
+                        )
+                    ),
                     // Watching live games and the leaderboard, as icons on the title's line.
                     actions: h('div', { class: 'flex items-center gap-2' },
                         IconButton({
@@ -51,25 +65,6 @@ export default function GamesPage()
                     ),
                     inline: true
                 }),
-                h('p', { class: '-mt-2 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-sm text-muted' },
-                            h('span',
-                                {
-                                    'data-counts': true,
-                                    class: () => counted() ? 'contents' : 'invisible contents',
-                                    'aria-hidden': () => !counted()
-                                },
-                                h('span', { class: 'flex items-center gap-2' },
-                                    h('span', { class: 'live-dot h-2 w-2', 'aria-hidden': 'true' }),
-                                    h('span', {},
-                                        h('span', { class: 'tally font-semibold text-text' },
-                                            () => locale.n(totals().playersOnline)
-                                        ),
-                                        ' ',
-                                        () => locale.plural('games.live.playingLabel', totals().playersOnline)
-                                    )
-                                )
-                            )
-                ),
                 // The tables the reader sits at and the games they are playing: only while there is one.
                 LiveTables(),
                 GameGrid({

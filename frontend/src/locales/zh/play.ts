@@ -10,6 +10,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'games.playGame': '立即开玩：{game}',
     'games.livePill': '实时',
     'games.live.playingLabel': { other: '正在玩' },
+    'games.live.online': '在线',
     'home.friends.title': '在线好友',
 
     'games.leadSoon': '还在开发中的游戏会在卡片上注明。',

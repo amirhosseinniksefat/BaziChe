@@ -5,10 +5,11 @@ import type { Child } from 'azerothjs';
  * A page's heading, with what it is about under it and its actions beside it. `inline` keeps the
  * actions on the heading's line at every width, for one small control (a search that opens) that
  * should never drop under the heading on a phone. `corner` sets small icons on the heading's own line, across
- * from it. `quiet` keeps the heading for screen readers only,
+ * from it. `beside` puts something small on the heading's line, right after it (a live count). `quiet`
+ * keeps the heading for screen readers only,
  * where the bar over the page already says it.
  */
-export default function PageHeader(props: { title: string; lead?: string; eyebrow?: string; actions?: Child; flush?: boolean; inline?: boolean; corner?: Child; quiet?: boolean })
+export default function PageHeader(props: { title: string; lead?: string; eyebrow?: string; actions?: Child; flush?: boolean; inline?: boolean; corner?: Child; beside?: Child; quiet?: boolean })
 {
     return componentScope(() =>
     {
@@ -35,7 +36,12 @@ export default function PageHeader(props: { title: string; lead?: string; eyebro
                 }),
                 Show({
                     get when() { return props.corner !== undefined; },
-                    fallback: () => h('h1', { class: () => heading() }, () => props.title),
+                    fallback: () => props.beside === undefined
+                        ? h('h1', { class: () => heading() }, () => props.title)
+                        : h('div', { class: 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' },
+                            h('h1', { class: () => heading() }, () => props.title),
+                            () => props.beside
+                        ),
                     children: () => h('div', { class: 'flex items-center justify-between gap-3' },
                         h('h1', { class: 'title min-w-0 text-ui-3xl' }, () => props.title),
                         h('div', { class: '-me-2 flex shrink-0 items-center gap-1' }, () => props.corner)

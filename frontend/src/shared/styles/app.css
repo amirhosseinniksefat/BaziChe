@@ -1533,7 +1533,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     isolation: isolate;
     direction: ltr;
     inline-size: 100%;
-    aspect-ratio: 5 / 6;
 }
 
 .lobby-table[data-crowd]
@@ -1548,8 +1547,6 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     {
         --chair-w: 6.5rem;
         --chair-h: 5.25rem;
-
-        aspect-ratio: 16 / 9;
     }
 
     .lobby-table[data-crowd]
@@ -1569,7 +1566,7 @@ html:has(.site-drawer[open], [data-wallet-dialog])
 
 .lobby-table:is([data-game='ludo'], [data-game='backgammon'], [data-game='chess']) .lobby-top
 {
-    inset: calc(var(--chair-h) + 0.5rem) 0;
+    inset: var(--board-inset, calc(var(--chair-h) + 0.5rem) 0);
     display: grid;
     place-items: center;
 }
@@ -1582,21 +1579,11 @@ html:has(.site-drawer[open], [data-wallet-dialog])
     }
 }
 
-.lobby-table[data-game='ludo']
-{
-    border-radius: var(--radius-hero);
-    background:
-        radial-gradient(ellipse 70% 60% at 50% 42%, rgb(255 184 110 / 0.16), transparent 70%),
-        radial-gradient(ellipse 85% 80% at 50% 50%, transparent 52%, rgb(6 3 1 / 0.62) 100%),
-        #3A2110 url('/board/ludo-table.webp') center / cover no-repeat;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(0 0 0 / 0.45), 0 24px 48px -28px rgb(0 0 0 / 0.9);
-}
-
 .lobby-board
 {
     display: block;
     max-inline-size: 100%;
-    block-size: 100%;
+    block-size: min(100cqb, 100cqi);
     aspect-ratio: 1;
     border-radius: 6%;
     background: url('/board/ludo-board.svg') center / contain no-repeat;
@@ -1611,7 +1598,8 @@ html:has(.site-drawer[open], [data-wallet-dialog])
 
 svg.lobby-board
 {
-    aspect-ratio: 1000 / 820;
+    block-size: min(100cqb, 100cqi * 1000 / 820);
+    aspect-ratio: 820 / 1000;
     border-radius: 0;
     background: none;
     box-shadow: none;

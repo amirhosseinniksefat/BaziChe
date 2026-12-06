@@ -11,6 +11,9 @@ const CORNERS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 1],
 
 const DEALT_LEFT: readonly string[] = ['poker'];
 
+/** Backgammon's two players sit on the board's bar, which runs across the middle of the upright board: the reader on the left. */
+const ON_THE_BAR = [0.27, 0.73];
+
 export function lobbySeats(game: string, seats: number, mine: number | undefined): LobbySeat[]
 {
     if (game === 'ludo')
@@ -21,6 +24,11 @@ export function lobbySeats(game: string, seats: number, mine: number | undefined
 
             return { seat, x, y };
         });
+    }
+
+    if (game === 'backgammon' && seats === 2)
+    {
+        return aroundTable(seats, mine ?? null).map(({ seat, place }) => ({ seat, x: ON_THE_BAR[place], y: 0.5 }));
     }
 
     const turn = DEALT_LEFT.includes(game) ? 1 : -1;

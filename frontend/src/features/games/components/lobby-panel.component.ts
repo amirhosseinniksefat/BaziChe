@@ -272,10 +272,16 @@ export default function LobbyPanel(props: {
             void attempt(lobby.ready(props.table.id, true, signed.signature), undefined, (error) => whyRefused(error, 'common.actionFailed'));
         };
 
-        return h('section', { class: 'lobby flex flex-col gap-4', 'aria-label': () => locale.t('play.title.lobby') },
+        return h('section', { class: 'lobby -mb-4 flex min-h-0 flex-1 flex-col gap-4', 'aria-label': () => locale.t('play.title.lobby') },
             h('div',
                 {
-                    class: 'lobby-table',
+                    // The board's own room: backgammon's runs edge to edge, its players on the bar;
+                    // ludo's leaves only the corners' chairs a strip above and below.
+                    class: () => [
+                        'lobby-table min-h-80 flex-1',
+                        nard() ? '[--board-inset:0px]' : '',
+                        ludo() ? '[--board-inset:calc(var(--chair-h)_-_0.25rem)_0]' : ''
+                    ].filter(Boolean).join(' '),
                     'data-game': () => props.table.game,
                     'data-crowd': () => props.table.seats > CROWD ? 'true' : undefined
                 },
@@ -293,8 +299,10 @@ export default function LobbyPanel(props: {
                     }),
                     Show({
                         get when() { return nard(); },
-                        children: () => h('svg', { class: 'lobby-board', viewBox: () => `0 0 ${ WIDTH } ${ HEIGHT }` },
-                            h('image', { href: '/board/backgammon-table.svg', width: WIDTH, height: HEIGHT })
+                        // Stood on end, so the board takes the phone's height and its bar runs across the
+                        // middle, where the two players sit.
+                        children: () => h('svg', { class: 'lobby-board', viewBox: () => `0 0 ${ HEIGHT } ${ WIDTH }` },
+                            h('image', { href: '/board/backgammon-table.svg', width: WIDTH, height: HEIGHT, transform: `translate(${ HEIGHT } 0) rotate(90)` })
                         )
                     })
                 ),
@@ -316,18 +324,33 @@ export default function LobbyPanel(props: {
                             })
                         )
                     })
+                ),
+                // Where the table stands, written on the table itself so the board keeps the height a
+                // line under it would take: in the middle of a felt, and along the bottom edge where a
+                // board fills the middle (ludo between its two lower chairs, backgammon on its rail).
+                h('div',
+                    {
+                        class: () => ludo()
+                            ? 'pointer-events-none absolute inset-x-0 bottom-[calc(var(--chair-h)/2)] z-10 flex translate-y-1/2 justify-center'
+                            : nard()
+                                ? 'pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center'
+                                : 'pointer-events-none absolute inset-0 z-10 flex items-center justify-center'
+                    },
+                    h('p',
+                        {
+                            class: 'flex items-center justify-center gap-2 rounded-full bg-void/85 px-3 py-1 text-ui-sm text-text shadow-2 backdrop-blur-sm',
+                            'aria-live': 'polite'
+                        },
+                        Show({
+                            get when() { return seated() && full() && !paused(); },
+                            fallback: () => Icon({ name: 'clock', get size() { return 14; }, class: 'shrink-0 text-muted' }),
+                            children: () => h('span', { class: 'live-dot h-2.5 w-2.5 shrink-0 rounded-full', 'aria-hidden': 'true' })
+                        }),
+                        h('span', {}, () => status())
+                    )
                 )
             ),
-            h('div', { class: 'flex flex-col items-center gap-1 text-center' },
-                h('p',
-                    { class: 'flex items-center justify-center gap-2 text-ui-base text-muted', 'aria-live': 'polite' },
-                    Show({
-                        get when() { return seated() && full() && !paused(); },
-                        fallback: () => Icon({ name: 'clock', get size() { return 15; }, class: 'shrink-0' }),
-                        children: () => h('span', { class: 'live-dot h-2.5 w-2.5 shrink-0 rounded-full', 'aria-hidden': 'true' })
-                    }),
-                    h('span', {}, () => status())
-                ),
+            h('div', { class: 'flex flex-col items-center gap-1 text-center empty:hidden' },
                 Show({
                     get when()
                     {

@@ -232,7 +232,8 @@ export default function PlayHeader(props: { table: TableSummary; others: TableSu
                                                             ? 'sr-only'
                                                             : 'contents @2xl/head:block @2xl/head:sr-only @4xl/head:contents'
                                                     },
-                                                    h('span', { class: 'max-w-[9rem] truncate' },
+                                                    // The icon says which game it is; the name stays for a screen reader only.
+                                                    h('span', { class: 'sr-only' },
                                                         () => nameOf()(table().game)
                                                     ),
                                                     h('span',

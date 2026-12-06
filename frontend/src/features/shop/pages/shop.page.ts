@@ -4,6 +4,7 @@ import { BUNDLES, COLLECTION_BLURBS } from '../../../../../backend/src/contract.
 import FeatureOff from '../../wallet/components/feature-off.component.ts';
 import Page from '../../../shared/ui/page.ts';
 import PageHeader from '../../../shared/ui/page-header.ts';
+import Rail from '../../../shared/ui/rail.ts';
 import LookCard from '../components/look-card.component.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import ErrorState from '../../../shared/ui/error-state.ts';
@@ -78,6 +79,26 @@ export default function ShopPage()
             await openLook(item);
             address.write({ item: '' });
         };
+        /**
+         * A section's looks, in one row that slides sideways instead of a grid that wraps: on a phone the
+         * grid made the page one long column of cards. Each card keeps its width, so about two sit on a
+         * phone with the next one showing at the edge, and a swipe settles on a card.
+         */
+        const lookRow = (label: () => string, items: () => string[]) => Rail({
+            get label() { return label(); },
+            bleed: true,
+            inner: 'snap-mandatory',
+            children: () => For({
+                get each() { return items(); },
+                key: (item) => item,
+                children: (item) => h('div', { class: 'w-36 shrink-0 snap-start @xl:w-44' },
+                    LookCard({
+                        get item() { return item(); },
+                        onOpen: (picked) => void see(picked)
+                    })
+                )
+            })
+        });
         onMount(() => {
             const asked = address.text('item');
 
@@ -140,12 +161,12 @@ export default function ShopPage()
                 }),
                 Show({
                     get when() { return awaited(); },
-                    children: () => h('div', { class: 'grid grid-cols-2 gap-3 @2xl:grid-cols-4', 'data-reading': true },
+                    children: () => h('div', { class: 'flex gap-2.5 overflow-hidden', 'data-reading': true },
                         h('span', { class: 'sr-only' }, () => locale.t('common.loading')),
-                        Skeleton({ get lines() { return 4; }, class: 'rounded-panel border border-line bg-field p-4' }),
-                        Skeleton({ get lines() { return 4; }, class: 'rounded-panel border border-line bg-field p-4' }),
-                        Skeleton({ get lines() { return 4; }, class: 'rounded-panel border border-line bg-field p-4' }),
-                        Skeleton({ get lines() { return 4; }, class: 'rounded-panel border border-line bg-field p-4' })
+                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
+                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
+                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
+                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' })
                     )
                 }),
                 Show({
@@ -216,18 +237,7 @@ export default function ShopPage()
                                     id: 'shop-sale',
                                     get title() { return locale.t('shop.section.sale'); }
                                 }),
-                                h('ul', { class: 'grid grid-cols-2 gap-3 @xl:grid-cols-3 @3xl:grid-cols-4' },
-                                    For({
-                                        get each() { return onSale(); },
-                                        key: (item) => item,
-                                        children: (item) => h('li', { class: 'min-w-0' },
-                                            LookCard({
-                                                get item() { return item(); },
-                                                onOpen: (picked) => void see(picked)
-                                            })
-                                        )
-                                    })
-                                )
+                                lookRow(() => locale.t('shop.section.sale'), onSale)
                             )
                         }),
                         h('section', { 'aria-labelledby': 'shop-bundles' },
@@ -235,18 +245,7 @@ export default function ShopPage()
                                 id: 'shop-bundles',
                                 get title() { return locale.t('shop.section.bundles'); }
                             }),
-                            h('ul', { class: 'grid grid-cols-2 gap-3 @xl:grid-cols-3 @3xl:grid-cols-4' },
-                                For({
-                                    get each() { return [...BUNDLES]; },
-                                    key: (bundle) => bundle.id,
-                                    children: (bundle) => h('li', { class: 'min-w-0' },
-                                        LookCard({
-                                            get item() { return bundle().id; },
-                                            onOpen: (picked) => void see(picked)
-                                        })
-                                    )
-                                })
-                            )
+                            lookRow(() => locale.t('shop.section.bundles'), () => BUNDLES.map((bundle) => bundle.id))
                         ),
                         For({
                             get each() { return kinds(); },
@@ -256,18 +255,7 @@ export default function ShopPage()
                                     get id() { return `shop-${ kind() }`; },
                                     get title() { return locale.t(`shop.kinds.${ kind() }`); }
                                 }),
-                                h('ul', { class: 'grid grid-cols-2 gap-3 @xl:grid-cols-3 @3xl:grid-cols-4' },
-                                    For({
-                                        get each() { return looksOf(kind()); },
-                                        key: (look) => look.id,
-                                        children: (look) => h('li', { class: 'min-w-0' },
-                                            LookCard({
-                                                get item() { return look().id; },
-                                                onOpen: (picked) => void see(picked)
-                                            })
-                                        )
-                                    })
-                                )
+                                lookRow(() => locale.t(`shop.kinds.${ kind() }`), () => looksOf(kind()).map((look) => look.id))
                             )
                         })
                     )

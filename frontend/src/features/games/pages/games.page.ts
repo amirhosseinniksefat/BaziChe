@@ -67,14 +67,6 @@ export default function GamesPage()
                                         ' ',
                                         () => locale.plural('games.live.playingLabel', totals().playersOnline)
                                     )
-                                ),
-                                h('span', { class: 'h-1 w-1 rounded-full bg-faint', 'aria-hidden': 'true' }),
-                                h('span', {},
-                                    h('span', { class: 'tally font-semibold text-text' },
-                                        () => locale.n(totals().tablesOpen)
-                                    ),
-                                    ' ',
-                                    () => locale.plural('games.live.tablesLabel', totals().tablesOpen)
                                 )
                             )
                 ),

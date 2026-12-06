@@ -43,11 +43,6 @@ export default function GameHero(props: { game: Game; onQuickPlay: () => void })
                         get game() { return props.game.id; },
                         only: 'players',
                         class: 'absolute left-6 top-6 rounded-full border border-line bg-void/70 px-3 py-1.5 backdrop-blur-sm @3xl:left-8 @3xl:top-8'
-                    }),
-                    LiveStats({
-                        get game() { return props.game.id; },
-                        only: 'tables',
-                        class: 'absolute right-6 top-6 rounded-full border border-line bg-void/70 px-3 py-1.5 backdrop-blur-sm @3xl:right-8 @3xl:top-8'
                     })
                 ),
                 h('div', { class: 'flex min-w-0 flex-col gap-4 p-5 @xl:p-7' },

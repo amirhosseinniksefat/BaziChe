@@ -30,7 +30,7 @@ export default function GameCard(props: {
         const shut = createMemo(() => locale.t(paused() ? 'games.paused' : 'games.soon'));
 
         /** A count on the picture: an icon and a number, the words said only to a screen reader and on hover. */
-        const pill = (icon: 'people' | 'seat', count: () => number, words: () => string) => h('span',
+        const pill = (icon: 'people', count: () => number, words: () => string) => h('span',
             {
                 class: 'art-badge flex h-6 items-center gap-1 rounded-full px-2 text-ui-xs font-semibold text-text',
                 title: () => words()
@@ -40,9 +40,7 @@ export default function GameCard(props: {
             h('span', { class: 'sr-only' }, () => words())
         );
         const playing = () => stats().playersOnline;
-        const tables = () => stats().tablesOpen;
         const playingSaid = () => `${ locale.n(playing()) } ${ locale.plural('games.live.playingLabel', playing()) }`;
-        const tablesSaid = () => `${ locale.n(tables()) } ${ locale.plural('games.live.tablesLabel', tables()) }`;
 
         return h('article',
             {
@@ -60,7 +58,7 @@ export default function GameCard(props: {
                         get ratio() { return props.compact === true ? 'wide' : 'card'; },
                         class: 'transition-transform duration-500 ease-[var(--ease-reveal)] group-hover:scale-[1.03]'
                     }),
-                    // Who is playing at the top left, beside the game's own word; the tables open at the top right.
+                    // Who is playing at the top left, beside the game's own word.
                     h('span', { class: 'absolute start-2.5 top-2.5 flex items-center gap-1.5' },
                         pill('people', playing, playingSaid),
                         h('span', { class: 'art-badge flex rounded-full' },
@@ -77,8 +75,7 @@ export default function GameCard(props: {
                                 })
                             })
                         )
-                    ),
-                    h('span', { class: 'absolute end-2.5 top-2.5 flex' }, pill('seat', tables, tablesSaid))
+                    )
                 ]
             }),
             h('div',

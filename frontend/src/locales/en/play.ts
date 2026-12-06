@@ -7,7 +7,6 @@ export const play = {
     'games.playGame': 'Play now: {game}',
     'games.livePill': 'Live',
     'games.live.playingLabel': { one: 'playing now', other: 'playing now' },
-    'games.live.tablesLabel': { one: 'table open', other: 'tables open' },
     'home.friends.title': 'Friends online',
 
     'games.leadSoon': 'The ones still being built say so on the card.',

@@ -10,7 +10,6 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'games.playGame': 'अभी खेलो: {game}',
     'games.livePill': 'लाइव',
     'games.live.playingLabel': { one: 'अभी खेल रहा है', other: 'अभी खेल रहे हैं' },
-    'games.live.tablesLabel': { one: 'टेबल खुली है', other: 'टेबलें खुली हैं' },
     'home.friends.title': 'ऑनलाइन दोस्त',
 
     'games.leadSoon': 'जो गेम अभी बन रहे हैं, उनके कार्ड पर यह लिखा है।',

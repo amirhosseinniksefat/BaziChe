@@ -63,7 +63,8 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const [cube, setCube] = createSignal(defaults().cube);
         const [blinds, setBlinds] = createSignal(defaults().blinds as Blinds);
         const [clock, setClock] = createSignal(defaults().clock);
-        const [chat, setChat] = createSignal(defaults().chat);
+        // Table chat and voice are not asked here: a table starts with the defaults for its game.
+        const [chat] = createSignal(defaults().chat);
         const [voice, setVoice] = createSignal(defaults().voice);
         const [invitees, setInvitees] = createSignal([] as string[]);
         const [query, setQuery] = createSignal('');
@@ -404,18 +405,6 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
                         }
                     )
                 )
-            }),
-            Toggle({
-                get checked() { return chat(); },
-                get label() { return locale.t('create.chat'); },
-                get description() { return locale.t('create.chatHint'); },
-                onChange: (checked) => setChat.set(checked)
-            }),
-            Toggle({
-                get checked() { return voice() !== 'off'; },
-                get label() { return locale.t('create.voice'); },
-                get description() { return locale.t('create.voiceHint'); },
-                onChange: (checked) => setVoice.set(checked ? 'table' : 'off')
             }),
             Show({
                 get when() { return sideCall(); },

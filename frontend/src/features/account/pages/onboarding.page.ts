@@ -54,8 +54,8 @@ const pictureSrc = (face: Face) => `/faces/${ face }.webp`;
  *
  * It is also the way back in. A sign-out, an ended session and a page under `/app` opened without one
  * all land here, with `next` (where to go once in) and `why` (said in a note) in the address. Load
- * account opens the account dialog (`components/connect-dialog`), which takes the account's .zip file
- * and its password.
+ * account opens the account dialog (`components/connect-dialog`) on connecting a wallet app; its other
+ * tabs take the wallet's words, its private key, or the account's .zip file and its password.
  *
  * The page is built only from `shared/ui`'s pieces, in the app's own colours: no element and no class
  * of its own (the UI layer rule in `frontend-ui`).

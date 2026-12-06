@@ -87,7 +87,8 @@ export default function ConnectDialog(props: { close: () => void; navigate: (to:
         const [address, setAddress] = createSignal('');
         const [busy, setBusy] = createSignal(false);
         const [refusal, setRefusal] = createSignal<MessageKey | null>(null);
-        const [way, setWay] = createSignal<Way>('file');
+        /** A wallet app first: most people coming back have one, and it needs nothing typed. */
+        const [way, setWay] = createSignal<Way>('connect');
         const [key, setKey] = createSignal('');
         const [words, setWords] = createSignal<string[]>(Array.from({ length: PHRASE_WORDS }, () => ''));
         const [present, setPresent] = createSignal<AnnouncedWallet[]>([]);

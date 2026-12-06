@@ -7,7 +7,7 @@ import type { Notification } from '../notifications/notifications.contract.ts';
 import { seatsOfMask } from '../vault/vault.contract.ts';
 import type { createStakeService } from '../vault/index.ts';
 import { isClock } from './tables.clocks.ts';
-import { noInvitee, type TableRow, type createTableService } from './tables.service.ts';
+import { noInvitee, tableRefusal, type TableRow, type createTableService } from './tables.service.ts';
 import type { TablePort, TableSummary } from './tables.types.ts';
 
 /** What createTablePort is given by the composition root. */
@@ -28,10 +28,23 @@ export interface TablePortDeps
     tell: (input: { userId: string; kind: Notification['kind']; actorId: string | null; ref: Record<string, string>; dedupeKey: string; }) => Promise<void>;
     chat: ReturnType<typeof createChatService>;
     walkAway: (me: string, tableId: string, forfeit: boolean) => Promise<void>;
+
+    /** Fills every free chair with a system player and starts the game; the refusal, or null once done. */
+    fillWithAi: (me: string, tableId: string) => Promise<FillRefusal | null>;
 }
 
+type FillRefusal ='table-closed' | 'not-host' | 'ai-off' | 'not-ready' | 'ai-none';
+
+const FILL_REFUSED: Record<FillRefusal, () => Error> = {
+    'table-closed': () => tableRefusal('table-closed', 'This table is closed.'),
+    'not-host': () => tableRefusal('not-host', 'Only the host fills the table.'),
+    'ai-off': () => tableRefusal('ai-off', 'This table cannot be filled with AI players.'),
+    'not-ready': () => tableRefusal('not-ready', 'Everyone at the table has to be ready, and nobody invited still on the way.'),
+    'ai-none': () => tableRefusal('ai-none', 'There are not enough AI players free right now.')
+};
+
 /** Tables: where people sit down to play, quick tables, and parties that go to one together: the port the routes call. */
-export function createTablePort({ note, stakes, table, here, match, mustTable, courtesy, startPushed, nudgeTurn, ringTable, live, social, tell, chat, walkAway }: TablePortDeps): TablePort
+export function createTablePort({ note, stakes, table, here, match, mustTable, courtesy, startPushed, nudgeTurn, ringTable, live, social, tell, chat, walkAway, fillWithAi }: TablePortDeps): TablePort
 {
     const asTable = (row: TableRow) =>
     {
@@ -406,6 +419,21 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
                 dedupeKey: `removed:${ after.id }`
             }));
 
+            return asTable(after);
+        },
+
+        async fillAi(me, tableId)
+        {
+            const before = await mustTable(me, tableId);
+            const refused = await fillWithAi(me, before.id);
+
+            if (refused !== null)
+            {
+                throw FILL_REFUSED[refused]();
+            }
+
+            const after = await mustTable(me, tableId);
+            await ringTable(after);
             return asTable(after);
         },
 

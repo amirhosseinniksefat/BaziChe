@@ -328,6 +328,14 @@ export interface FillSweep
     failed: { tableId: string; reason: string }[];
 }
 
+/** What the host's fill came to: refused, or the last system player seated (null when no chair was free). */
+export type FillNow = { refused: 'table-closed' | 'not-host' | 'ai-off' | 'not-ready' | 'ai-none' } | { last: string | null; conversationId: string | null };
+
+/** The pool had too few system players for every free chair. */
+class NoPlayers extends Error
+{
+}
+
 export interface FillHooks
 {
     /** Starts the game at a table that just filled, as the system player who took the last chair. */
@@ -486,8 +494,106 @@ export function createSeatFiller(db: DataSource, agents: ReadonlySet<string>, ra
             return { gone, closed, conversationId, now: board?.now ?? null };
         });
 
+    /**
+     * The host fills every free chair at once and the game can start: asked for by a person, so it
+     * waits for no timer and does not need the staff's switch, only a game with an agent, an open
+     * table with no game and no stake, and every person at it ready (the host is made ready by
+     * asking). All or nothing: a pool too small for every chair seats nobody.
+     */
+    const fillNow = async (me: string, tableId: string): Promise<FillNow> =>
+        await db.transaction(async (tx): Promise<FillNow> =>
+        {
+            const [game] = rowsOf<{ game: string; host_id: string | null }>(
+                await tx.query('select game, host_id from tables where id = $1', [tableId])
+            );
+
+            if (game === undefined)
+            {
+                return { refused: 'table-closed' };
+            }
+
+            await tx.query(`select pg_advisory_xact_lock(hashtext('quick'), hashtext($1))`, [game.game]);
+            await lockTable(tx, tableId);
+
+            const [board] = await boardsOf(tx, [tableId]);
+
+            if (board === undefined || !board.open)
+            {
+                return { refused: 'table-closed' };
+            }
+
+            if (game.host_id !== me)
+            {
+                return { refused: 'not-host' };
+            }
+
+            if (!board.agent || !board.available || board.humansOnly || board.staked || board.live)
+            {
+                return { refused: 'ai-off' };
+            }
+
+            await tx.query('update table_seats set ready = true where table_id = $1 and user_id = $2', [tableId, me]);
+
+            for (const chair of board.chairs)
+            {
+                if (chair.user === me)
+                {
+                    chair.ready = true;
+                }
+            }
+
+            if (board.chairs.some((chair) => chair.user !== null && !chair.ready) || board.chairs.some((chair) => chair.user === null && chair.invited))
+            {
+                return { refused: 'not-ready' };
+            }
+
+            const config = await configNow(tx);
+            const people = board.chairs.flatMap((chair) => isPerson(chair) ? [chair.user!] : []);
+            const lately = await latelyAt(tx, tableId, board.now);
+            const conversationId = await threadOf(tx, tableId);
+            let last: string | null = null;
+
+            for (let seat = systemChairFor(board); seat !== null; seat = systemChairFor(board))
+            {
+                const userId = await takeIdle(tx, {
+                    config, seated: people, lately, random, skill: config.skill,
+                    chairs: board.chairs.filter(isFree).length
+                });
+
+                if (userId === null || !await seatAt(tx, tableId, seat, userId))
+                {
+                    // Thrown, so the transaction takes back the chairs already filled.
+                    throw new NoPlayers();
+                }
+
+                if (conversationId !== null)
+                {
+                    await tx.query(
+                        'insert into conversation_members (conversation_id, user_id) values ($1, $2) on conflict do nothing',
+                        [conversationId, userId]
+                    );
+                }
+
+                const chair = board.chairs.find((one) => one.seat === seat)!;
+
+                Object.assign(chair, { user: userId, ready: true, system: true, joined: board.now });
+                last = userId;
+            }
+
+            return { last, conversationId };
+        }).catch((error: unknown) =>
+        {
+            if (error instanceof NoPlayers)
+            {
+                return { refused: 'ai-none' } satisfies FillNow;
+            }
+
+            throw error;
+        });
+
     return {
         configNow,
+        fillNow,
 
         /** One pass: lets go of the system players that must stand up, then seats one more at each table that has waited. */
         async sweep(forMs: number, here: (userIds: readonly string[]) => ReadonlySet<string>, hooks: FillHooks): Promise<FillSweep>

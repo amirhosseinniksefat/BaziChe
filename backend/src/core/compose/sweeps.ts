@@ -226,5 +226,33 @@ export function createSweeps({ db, live, here, services, bells, games, kick }: S
         }
     });
 
-    return { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats };
+    /**
+     * The host's own fill: every free chair taken by a system player, then the game started as the
+     * last of them, as the sweep does when a table fills. Answers the refusal, or null once done.
+     */
+    const fillNow = async (me: string, tableId: string) =>
+    {
+        const filled = await seatFiller.fillNow(me, tableId);
+
+        if ('refused' in filled)
+        {
+            return filled.refused;
+        }
+
+        if (filled.conversationId !== null)
+        {
+            live?.chatChanged(filled.conversationId);
+        }
+
+        if (filled.last !== null)
+        {
+            const load = await startPushed(filled.last, tableId);
+
+            await courtesy('turn notice', () => nudgeTurn(load, filled.last));
+        }
+
+        return null;
+    };
+
+    return { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats, fillNow };
 }

@@ -30,6 +30,7 @@ export {
     createSeatFiller,
     fillable,
     type FillHooks,
+    type FillNow,
     type FillSweep,
     LATELY_MS,
     STALL_MS,

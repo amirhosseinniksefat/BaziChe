@@ -80,6 +80,9 @@ export interface TablePort
     invite(me: string, tableId: string, handle: string): Promise<TableSummary>;
     remove(me: string, tableId: string, handle: string): Promise<TableSummary>;
     close(me: string, tableId: string): Promise<void>;
+
+    /** The host fills every free chair with a system player, and the game starts. */
+    fillAi(me: string, tableId: string): Promise<TableSummary>;
     setVoice(me: string, tableId: string, voice: VoiceScope): Promise<TableSummary>;
 }
 

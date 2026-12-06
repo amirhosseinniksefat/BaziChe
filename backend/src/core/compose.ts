@@ -130,7 +130,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
     const { asMatch, logged, pushMatch, party, startPushed, finished, nudgeTurn, walkAway, played, ai } = games;
     const { rung, afterCall, recall } = call;
     const { vaults, looksShop, orders, stakes, donations, forecasts, markets, reconciler, sampleWork } = money;
-    const { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats } = sweep;
+    const { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats, fillNow } = sweep;
 
     // Diamonds bought with money: one instance, so the API that opens and settles payments and the
     // sweep that credits them share the same providers and the same treasury.
@@ -204,7 +204,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 
         group: createGroupPort({ group, social, announce, live, ring, seenBy, courtesy, tell, config, identity, retract, calls }),
 
-        table: createTablePort({ note, stakes, table, here, match, mustTable, courtesy, startPushed, nudgeTurn, ringTable, live, social, tell, chat, walkAway }),
+        table: createTablePort({ note, stakes, table, here, match, mustTable, courtesy, startPushed, nudgeTurn, ringTable, live, social, tell, chat, walkAway, fillWithAi: fillNow }),
 
         calls: createCallPort({ calls, rung, live, afterCall }),
 

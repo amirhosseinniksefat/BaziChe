@@ -56,6 +56,7 @@ export default function LobbyPanel(props: {
         const toasts = useToasts();
         const vaults = useVault();
         const [signing, setSigning] = createSignal(false);
+        const [filling, setFilling] = createSignal(false);
         const me = createMemo(() => lobby.me());
         const mine = createMemo(() => props.table.mine === undefined
             ? null
@@ -407,6 +408,25 @@ export default function LobbyPanel(props: {
                         children: () => mine()?.ready === true
                             ? locale.t('play.lobby.readyTag')
                             : locale.t('play.lobby.ready')
+                    })
+                }),
+                // The host need not wait for people: every free chair is taken by an AI player and the
+                // game starts. Not at a staked table, where every seat is someone's money.
+                Show({
+                    get when() { return amHost() && !full() && !paid(); },
+                    children: () => Button({
+                        variant: 'outline',
+                        size: 'lg',
+                        block: true,
+                        leading: 'bot',
+                        get loading() { return filling(); },
+                        onClick: () =>
+                        {
+                            setFilling.set(true);
+                            void attempt(lobby.fillAi(props.table.id), undefined, (error) => whyRefused(error, 'common.actionFailed'))
+                                .finally(() => setFilling.set(false));
+                        },
+                        children: () => locale.t('play.lobby.fillAi')
                     })
                 }),
                 Show({

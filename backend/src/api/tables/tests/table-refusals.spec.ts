@@ -16,7 +16,7 @@ const FRAMEWORK = [400, 401, 403, 404, 405, 409, 413, 415, 422, 429, 499, 500, 5
     .concat(new ValidationError({}).code);
 
 
-const THROWERS = ['api/tables/tables.service.ts', 'api/matches/matches.service.ts', 'api/vault/vault.service.ts', 'api/vault/vault.admin.ts', 'core/compose.ts'];
+const THROWERS = ['api/tables/tables.service.ts', 'api/tables/tables.port.ts', 'api/matches/matches.service.ts', 'api/vault/vault.service.ts', 'api/vault/vault.admin.ts', 'core/compose.ts'];
 
 const sourceOf = (path: string) => sourceText(path);
 

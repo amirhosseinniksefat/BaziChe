@@ -104,6 +104,10 @@ export function tablesRoutes(ports: { match: MatchPort; party: PartyPort; table:
             remove: routes.post('/:id/remove', { input: personRef, output: tableSummary },
                 (context) => ports.table.remove(context.principal.userId, context.params.id, context.input.id)),
 
+            /** The host fills every free chair with AI players, and the game starts. */
+            fillAi: routes.post('/:id/fill', { output: tableSummary },
+                (context) => ports.table.fillAi(context.principal.userId, context.params.id)),
+
             close: routes.post('/:id/close', { output: ack }, async (context) =>
             {
                 await ports.table.close(context.principal.userId, context.params.id);

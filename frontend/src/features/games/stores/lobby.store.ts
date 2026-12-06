@@ -59,7 +59,9 @@ export interface LobbyApi
     ready(tableId: string, ready: boolean, signature?: string): Promise<void>;
     invite(tableId: string, handle: string): Promise<void>;
     remove(tableId: string, handle: string): Promise<void>;
-    end(tableId: string): Promise<void>;
+
+    /** The host fills every free chair with AI players, and the game starts. */
+    fillAi(tableId: string): Promise<void>;
     setVoice(tableId: string, voice: TableConfig['voice']): Promise<void>;
 
     /** Deals the board. Any seated player may, once every chair is taken and everybody is ready. */
@@ -446,13 +448,9 @@ export const useLobby = createStore((): LobbyApi =>
             await revalidate();
         },
 
-        async end(tableId)
+        async fillAi(tableId)
         {
-            await client.tables.close({ params: { id: tableId } });
-            if (untrack(openId) === tableId)
-            {
-                setOpenId('');
-            }
+            await client.tables.fillAi({ params: { id: tableId } });
             await revalidate();
         },
 

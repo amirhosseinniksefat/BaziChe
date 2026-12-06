@@ -9,15 +9,12 @@ import { useOverlay } from '../../../shared/stores/overlay.store.ts';
 import { useSettings } from '../../account/stores/settings.store.ts';
 import { useVoice } from '../../calls/stores/voice.store.ts';
 import { manageVoice } from '../../calls/lib/voice-manager.ts';
-import { openRules } from '../lib/rules-sheet.ts';
-import type { GameId } from '../../../shared/data/games.ts';
 
 const canFullscreen = () =>
     typeof document !== 'undefined' && document.fullscreenEnabled === true;
 
 export default function TableDock(props: {
     code?: string;
-    game?: GameId;
     animals?: boolean;
     target?: HTMLElement | null;
     onChat?: () => void;
@@ -72,14 +69,11 @@ export default function TableDock(props: {
                 TableMenu,
                 {
                     code: props.code ?? '',
-                    full: full(),
                     ...(props.animals === true ? { animals: true } : {}),
                     ...(props.hostVoice === undefined || props.onHostVoice === undefined ? {} : { voice: props.hostVoice, onVoice: props.onHostVoice }),
                     ...(props.hostScope === undefined || props.onHostScope === undefined ? {} : { team: props.hostScope, onTeam: props.onHostScope }),
                     ...(props.voice !== undefined && voice.table() === props.voice ? { deaf: voice.deaf(), onDeafen: () => voice.toggleDeafen() } : {}),
                     ...(props.voice === undefined ? {} : { onVoiceManager: () => manageVoice(props.voice!) }),
-                    ...(canFullscreen() ? { onFullscreen: toggleFull } : {}),
-                    ...(props.game === undefined ? {} : { onRules: () => void openRules(props.game!) }),
                     ...(props.onResign === undefined ? {} : { onResign: props.onResign }),
                     ...(props.onLeave === undefined ? {} : { onLeave: props.onLeave })
                 },

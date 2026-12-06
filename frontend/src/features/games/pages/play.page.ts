@@ -980,7 +980,6 @@ export default function PlayPage()
                                         }),
                                         TableDock({
                                             get code() { return shown().code; },
-                                            get game() { return shown().game as GameId; },
                                             get animals() { return playing() === 'chess'; },
                                             get target() { return arena(); },
                                             get onChat() { return floating() ? undefined : openChat(); },

@@ -20,7 +20,6 @@ interface Entry
 
 export default function TableMenu(props: OverlayProps & {
     code: string;
-    full: boolean;
     animals?: boolean;
     voice?: boolean;
     onVoice?: () => void;
@@ -29,8 +28,6 @@ export default function TableMenu(props: OverlayProps & {
     deaf?: boolean;
     onDeafen?: () => void;
     onVoiceManager?: () => void;
-    onFullscreen?: () => void;
-    onRules?: () => void;
     onResign?: () => void;
     onLeave?: () => void;
 })
@@ -119,26 +116,6 @@ export default function TableMenu(props: OverlayProps & {
                     icon: 'settings',
                     label: locale.t('voice.manager.open'),
                     run: () => props.onVoiceManager?.()
-                });
-            }
-
-            if (props.onFullscreen !== undefined)
-            {
-                list.push({
-                    id: 'fullscreen',
-                    icon: props.full ? 'fullscreen-exit' : 'fullscreen',
-                    label: locale.t(props.full ? 'play.dock.windowed' : 'play.dock.fullscreen'),
-                    run: () => props.onFullscreen?.()
-                });
-            }
-
-            if (props.onRules !== undefined)
-            {
-                list.push({
-                    id: 'rules',
-                    icon: 'info',
-                    label: locale.t('rules.title'),
-                    run: () => props.onRules?.()
                 });
             }
 

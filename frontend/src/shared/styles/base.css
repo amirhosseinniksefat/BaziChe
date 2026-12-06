@@ -542,3 +542,56 @@
 /* The footer's follow links sit flat until they are pointed at. */
 [data-site-footer] a[data-elsewhere] { border-color: transparent; background: transparent; }
 [data-site-footer] a[data-elsewhere]:is(:hover,:focus-visible) { background: var(--raised); color: var(--accent); }
+
+/* A line too long for its box runs past like a ticker: a second copy (the child's `data-text`) follows
+   one gap behind, so the loop is seamless and plain to see even when the line is only a pixel too long.
+   The code that measures it sets `data-run`, `--run` (one line and the gap) and `--run-ms`; until
+   then, or with still motion, it ends in an ellipsis. */
+@keyframes marquee-run
+{
+    0%, 25%
+    {
+        translate: 0;
+    }
+
+    100%
+    {
+        translate: var(--run, 0);
+    }
+}
+
+@utility marquee
+{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &[data-run]
+    {
+        text-overflow: clip;
+    }
+
+    &[data-run] > *
+    {
+        position: relative;
+        display: inline-block;
+        animation: marquee-run var(--run-ms, 6s) linear infinite;
+    }
+
+    /* Out of the flow, so the copy never widens the box it is measured against. */
+    &[data-run] > *::after
+    {
+        content: attr(data-text);
+        position: absolute;
+        inset-inline-start: 100%;
+        padding-inline-start: 1.5em;
+    }
+
+    @media (prefers-reduced-motion: reduce)
+    {
+        &[data-run] > *
+        {
+            animation: none;
+        }
+    }
+}

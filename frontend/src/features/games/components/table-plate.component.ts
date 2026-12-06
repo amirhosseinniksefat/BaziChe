@@ -78,6 +78,40 @@ export default function TablePlate(props: {
             });
         });
         onCleanup(() => stop());
+        /**
+         * A name too long for its plate runs past like a ticker, instead of being cut: the plate
+         * measures it whenever the name or the plate's width changes. Still motion keeps the ellipsis.
+         */
+        const run = (box: HTMLElement) =>
+        {
+            const measure = () =>
+            {
+                delete box.dataset.run;
+                // Measured to the fraction: a name a tenth of a pixel too wide is already cut with an ellipsis.
+                const text = box.firstElementChild?.getBoundingClientRect().width ?? 0;
+                const room = box.getBoundingClientRect().width;
+                if (text - room <= 0.01 || untrack(() => device.reducedMotion()))
+                {
+                    return;
+                }
+                const style = getComputedStyle(box);
+                const sign = style.direction === 'rtl' ? 1 : -1;
+                // One whole name and the gap before its copy (1.5em in the marquee utility), so the loop meets itself.
+                const lap = text + parseFloat(style.fontSize) * 1.5;
+                box.style.setProperty('--run', `${ sign * lap }px`);
+                // About 30px a second while moving, which is the last three quarters of each lap.
+                box.style.setProperty('--run-ms', `${ Math.round(Math.max(4000, lap / 30 * 1000 / 0.75)) }ms`);
+                box.dataset.run = '';
+            };
+            const watch = new ResizeObserver(() => measure());
+            watch.observe(box);
+            createEffect(() =>
+            {
+                void props.name;
+                queueMicrotask(measure);
+            });
+            onCleanup(() => watch.disconnect());
+        };
         const speaking = createMemo(() => voice.speaking(props.who));
         const marker = createMemo(() => props.marker);
         const marked = createMemo(() => marker() !== undefined);
@@ -108,6 +142,8 @@ export default function TablePlate(props: {
         return h('div',
             {
                 class: 'table-plate',
+                // A table lays out left to right, but a plate reads in the page's language: in Persian the face is on the right.
+                dir: () => locale.dir(),
                 'data-theme': 'dark',
                 'data-turn': () => props.turn === true ? 'true' : undefined,
                 'data-dim': () => props.dim === true ? 'true' : undefined,
@@ -160,7 +196,7 @@ export default function TablePlate(props: {
             h('span', { class: 'table-plate-text' },
                 h('span', { class: 'table-plate-identity flex min-w-0 max-w-full items-center gap-1' },
                     AiBadge({ get ai() { return props.ai; } }),
-                    h('span', { class: 'table-plate-name', dir: 'auto' }, () => props.name)
+                    h('span', { class: 'table-plate-name marquee', dir: 'auto', ref: run }, h('span', { 'data-text': () => props.name }, () => props.name))
                 ),
                 Show({
                     get when() { return stated(); },

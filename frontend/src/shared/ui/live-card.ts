@@ -48,11 +48,12 @@ export default function LiveCard(props: {
                         draggable: 'false',
                         class: 'block h-10 w-10 shrink-0 select-none object-contain'
                     }),
-                    span('flex min-w-0 flex-1 flex-col gap-0.5',
-                        span('truncate text-ui-sm font-semibold text-text', () => props.title),
+                    // The name, and across from it on the same line the word about it.
+                    span('flex min-w-0 flex-1 items-baseline justify-between gap-2',
+                        span('min-w-0 truncate text-ui-sm font-semibold text-text', () => props.title),
                         Show({
                             get when() { return props.detail !== undefined && props.detail !== ''; },
-                            children: () => span({ class: 'truncate text-ui-xs text-muted', dir: 'auto' }, () => props.detail)
+                            children: () => span({ class: 'shrink-0 text-ui-xs text-muted', dir: 'auto' }, () => props.detail)
                         })
                     )
                 ),

@@ -175,6 +175,8 @@ export const watchableTable = object({
     aiPlayers: array(string()).optional(),
     code: string(),
     game: string(),
+    /** What the host called the table; absent when it was left unnamed. */
+    name: string().optional(),
     seats: number(),
     players: array(string()),
     startedAt: string()

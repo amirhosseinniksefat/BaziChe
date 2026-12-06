@@ -4,6 +4,7 @@ import Page from '../../../shared/ui/page.ts';
 import PageHeader from '../../../shared/ui/page-header.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import GameGrid from '../components/game-grid.component.ts';
+import LiveTables from '../components/live-tables.component.ts';
 import { useCatalogue } from '../stores/catalogue.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 
@@ -77,6 +78,8 @@ export default function GamesPage()
                                 )
                             )
                 ),
+                // The tables the reader sits at and the games they are playing: only while there is one.
+                LiveTables(),
                 GameGrid({
                     get games() { return catalogue.games; },
                     detailed: true,

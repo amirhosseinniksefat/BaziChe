@@ -918,6 +918,7 @@ export function createTableService(db: DataSource, social: SocialService)
                 .select('t.id', 'id')
                 .addSelect('t.code::text', 'code')
                 .addSelect('t.game', 'game')
+                .addSelect('t.name', 'name')
                 .addSelect('t.seats', 'seats')
                 .addSelect('m.started_at', 'started_at')
 
@@ -951,6 +952,7 @@ export function createTableService(db: DataSource, social: SocialService)
                     id: string;
                     code: string;
                     game: string;
+                    name: string | null;
                     seats: number;
                     players: string[];
                     ai_players: string[] | null;

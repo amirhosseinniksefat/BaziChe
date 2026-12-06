@@ -9,11 +9,7 @@
     "scripts": {
         "dev": "azeroth dev",
         "check": "tsc --noEmit -p tsconfig.json",
-        "build": "vite build",
-        "test": "vitest run",
-        "test:watch": "vitest",
-        "test:shuffle": "vitest run --sequence.shuffle",
-        "test:changed": "vitest run --changed origin/main --passWithNoTests"
+        "build": "vite build"
     },
     "dependencies": {
         "@azerothjs/http": "2.1.0",

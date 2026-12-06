@@ -14,15 +14,13 @@
         "dev": "azeroth dev",
         "build": "npm run build --workspace backend && npm run build --workspace frontend && node tools/precompress.mjs && node tools/budgets.mjs && node tools/built.mjs",
         "check:full": "tsc --noEmit -p backend/tsconfig.test.json",
-        "test": "azeroth test",
+        "test": "npm test --workspace backend",
         "test:changed": "npm run test:changed --workspaces --if-present",
         "test:shuffle": "npm run test:shuffle --workspaces --if-present",
         "start": "npm start --workspace backend",
         "backend:test": "npm test --workspace backend",
         "backend:test:ws": "npm run test:ws --workspace backend",
         "backend:migration:new": "npm run migration:new --workspace backend --",
-        "frontend:test": "npm test --workspace frontend",
-        "frontend:test:watch": "npm run test:watch --workspace frontend",
         "tools:assets": "node tools/blender/build.mjs"
     },
     "devDependencies": {

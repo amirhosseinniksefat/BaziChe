@@ -322,11 +322,15 @@
     line-height: 1.4;
 }
 
+/* A number reads left to right in any language, but lines up with the page: in a right-to-left
+   page a number on its own line sits on the right, where its label does. */
 @utility tally
 {
     font-variant-numeric: tabular-nums;
     direction: ltr;
     unicode-bidi: isolate;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
 }
 
 @utility lit

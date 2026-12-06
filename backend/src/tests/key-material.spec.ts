@@ -78,7 +78,7 @@ describe('key material in the repository', () =>
 
     it('names no key in the specs or the documents but one of hardhat\'s, whatever else is written there as hex', () =>
     {
-        const roots = [...specFolders('backend/src'), 'frontend/tests', 'docs', 'README.md'];
+        const roots = [...specFolders('backend/src'), 'docs', 'README.md'];
         if (existsSync(join(ROOT, '.github')))
         {
             roots.push('.github');

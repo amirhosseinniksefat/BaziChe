@@ -7,10 +7,10 @@
  * product a real person can - including the sealed half, which nothing else in this repository
  * could get to.
  *
- * Split from the seed because `frontend/tests/wallet-fixtures.spec.ts` reads these constants to
- * prove the browser really accepts what the seed writes - and `seed-wallets.ts` reaches
- * `chat/service.ts`, which type-imports an entity. One entity on that path, even as a type, is
- * parsed as an ES decorator by the web typecheck program and fails the frontend's `npm run check`.
+ * Split from the seed because `contract.ts` hands these constants to the browser half - and
+ * `seed-wallets.ts` reaches `chat/service.ts`, which type-imports an entity. One entity on that
+ * path, even as a type, is parsed as an ES decorator by the web typecheck program and fails the
+ * frontend's `npm run check`.
  *
  * **One of them deliberately has no device**, and the reason is the sealing. The seed mints device
  * keys and throws the private halves away, which is the honest shape for modelling the far end of a

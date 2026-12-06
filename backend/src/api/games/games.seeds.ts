@@ -10,8 +10,7 @@ import type { Partners } from '../tables/tables.contract.ts';
  * change. So it is an idempotent upsert, safe to run on every boot and every deploy.
  *
  * Development FIXTURES are a different thing entirely: `seed-wallets.ts`, six real wallet accounts
- * that refuse to run outside development. The arrangement the browser specs are written against is
- * `frontend/tests/fixtures.ts`, which seeds nothing.
+ * that refuse to run outside development.
  *
  * Kept in step with `frontend/src/shared/data/games.ts` and `frontend/src/features/games/data/tables.ts` by
  * `tests/reference-parity.spec.ts`, which fails if the two ever disagree.

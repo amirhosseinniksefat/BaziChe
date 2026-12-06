@@ -5,8 +5,7 @@
 
         /* The test program spans BOTH workspaces. `fixture-parity.spec.ts` and
            `reference-parity.spec.ts` import from `frontend/src/` on purpose - that is the whole
-           point of them, proving the two halves agree about who exists - and
-           `frontend/tests/wallet-fixtures.spec.ts` reaches the other way. So the common root of
+           point of them, proving the two halves agree about who exists. So the common root of
            this program is the repository, not `backend/`.
 
            `..` rather than `src` here is safe in a way it is NOT in tsconfig.json: that config

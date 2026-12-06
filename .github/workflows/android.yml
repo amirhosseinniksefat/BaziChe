@@ -21,7 +21,7 @@ jobs:
       - name: Install Capacitor in frontend
         working-directory: frontend
         run: |
-          npm install @capacitor/core @capacitor/cli
+          npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "BaziChe" com.amirsefat.baziche --web-dir=dist
           npx cap add android
 

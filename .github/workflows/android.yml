@@ -28,14 +28,19 @@ jobs:
       - name: Point app at Railway server
         working-directory: frontend
         run: |
-          python3 -c "
-          import json
-          with open('capacitor.config.ts') as f:
-              content = f.read()
-          content = content.replace('webDir: \"../.dist-frontend\"', 'webDir: \"../.dist-frontend\",\n  server: { url: \"https://baziche-production.up.railway.app\", cleartext: false }')
-          with open('capacitor.config.ts', 'w') as f:
-              f.write(content)
-          "
+          cat > capacitor.config.ts <<'EOF'
+          import type { CapacitorConfig } from '@capacitor/cli';
+
+          const config: CapacitorConfig = {
+            appId: 'com.amirsefat.baziche',
+            appName: 'BaziChe',
+            webDir: '../.dist-frontend',
+            server: { url: 'https://baziche-production.up.railway.app', cleartext: false }
+          };
+
+          export default config;
+          EOF
+          cat capacitor.config.ts
 
       - name: Build frontend and sync
         working-directory: frontend

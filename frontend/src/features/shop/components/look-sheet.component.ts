@@ -16,7 +16,6 @@ import { usePeople } from '../../social/stores/people.store.ts';
 import { useSettings } from '../../account/stores/settings.store.ts';
 import { useShop } from '../stores/shop.store.ts';
 import { useSocial } from '../../social/stores/social.store.ts';
-import FeatureOff from '../../wallet/components/feature-off.component.ts';
 import Avatar from '../../../shared/ui/avatar.ts';
 import Badge from '../../../shared/ui/badge.ts';
 import Button from '../../../shared/ui/button.ts';
@@ -141,7 +140,6 @@ export default function LookSheet(props: OverlayProps & { item: string })
         const buyable = createMemo(() => may() === 'yes' && !shut() && !owned() && asked() !== null && !working() && !elsewhere());
         const givable = createMemo(() => may() === 'yes' && held()?.open === true && asked() !== null && !working() && !elsewhere() && !finished());
         const priced = createMemo(() => (buyable() || shut()) && !owned() && asked() !== null);
-        const closedHere = createMemo(() => shut() && !owned());
         const usable = createMemo(() => open() && owned() && !bundled() && !working());
         const wholly = createMemo(() => bundled() && owned());
         const quoted = createMemo(() => mine() ? buying()!.order?.price ?? null : null);
@@ -413,10 +411,6 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                     Icon({ name: 'selected', get size() { return 15; } }),
                                     () => locale.t('shop.owned')
                                 )
-                            }),
-                            Show({
-                                get when() { return closedHere(); },
-                                children: () => FeatureOff({ feature: 'shop', brief: true })
                             }),
                             Show({
                                 get when() { return refusedWallet(); },

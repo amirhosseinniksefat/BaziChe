@@ -1,7 +1,6 @@
 import { useHead, createMemo, onMount, h, Show, For, componentScope } from 'azerothjs';
 
 import { BUNDLES, COLLECTION_BLURBS } from '../../../../../backend/src/contract.ts';
-import FeatureOff from '../../wallet/components/feature-off.component.ts';
 import Page from '../../../shared/ui/page.ts';
 import PageHeader from '../../../shared/ui/page-header.ts';
 import Rail from '../../../shared/ui/rail.ts';
@@ -42,11 +41,6 @@ export default function ShopPage()
         const held = createMemo(() => shop.state());
         const awaited = createMemo(() => held() === null && shop.loading());
         const refused = createMemo(() => held() === null && !shop.loading() && shop.failed());
-        const closed = createMemo(() =>
-        {
-            const heldNow = held();
-            return heldNow !== null && !heldNow.open;
-        });
         const listed = createMemo(() => held() !== null);
         const featured = createMemo(() =>
         {
@@ -178,10 +172,9 @@ export default function ShopPage()
                         onRetry: () => void shop.refresh()
                     })
                 }),
-                Show({ get when() { return closed(); }, children: () => FeatureOff({ feature: 'shop', class: 'mb-6' }) }),
                 Show({
                     get when() { return listed(); },
-                    children: () => h('div', { class: 'flex flex-col gap-8' },
+                    children: () => h('div', { class: 'flex flex-col gap-6' },
                         h('section',
                             {
                                 class: 'hero-surface overflow-hidden rounded-hero',

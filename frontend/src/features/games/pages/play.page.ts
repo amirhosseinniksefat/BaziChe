@@ -886,37 +886,6 @@ export default function PlayPage()
             }
         };
 
-        const end = async () =>
-        {
-            if (table() === null)
-            {
-                return;
-            }
-            const yes = await overlay.open(
-                ConfirmSheet,
-                {
-                    title: locale.t('play.close.title'),
-                    lead: locale.t('play.close.lead'),
-                    confirm: locale.t('play.close.confirm'),
-                    destructive: true
-                },
-                { label: locale.t('play.close.title') }
-            ).closed;
-
-            if (yes === true)
-            {
-                try
-                {
-                    await lobby.end(table()!.id);
-                    navigate('/app/games');
-                }
-                catch (error)
-                {
-                    toasts.show({ kind: 'warning', text: locale.t(whyRefused(error, 'common.actionFailed', 'play.close.refused')) });
-                }
-            }
-        };
-
         return Page({
             get label() { return title(); },
             fill: true,
@@ -1173,8 +1142,7 @@ export default function PlayPage()
                                         onSit: standing() && seatOffered() ? () => void sitDown() : undefined,
                                         onInvite: () => inviteTo(shown().id),
                                         onCopyLink: () => void copyLink(),
-                                        onLeave: () => void leave(null),
-                                        onClose: amHost() && lobbyOpen() ? () => void end() : undefined
+                                        onLeave: () => void leave(null)
                                     })
                                 })
                             }),

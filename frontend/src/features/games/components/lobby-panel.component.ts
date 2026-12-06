@@ -45,7 +45,6 @@ export default function LobbyPanel(props: {
     onInvite: () => void;
     onCopyLink: () => void;
     onLeave: () => void;
-    onClose?: () => void;
 })
 {
     return componentScope(() =>
@@ -90,7 +89,6 @@ export default function LobbyPanel(props: {
         const searching = createMemo(() => looking(props.table));
         const startable = createMemo(() => props.onStart !== undefined);
         const paused = createMemo(() => props.paused === true);
-        const closable = createMemo(() => props.onClose !== undefined);
         const ludo = createMemo(() => props.table.game === 'ludo');
         const nard = createMemo(() => props.table.game === 'backgammon');
         const chess = createMemo(() => props.table.game === 'chess');
@@ -443,20 +441,7 @@ export default function LobbyPanel(props: {
                             children: () => locale.t('play.lobby.leave')
                         })
                     })
-                ),
-                Show({
-                    get when() { return closable(); },
-                    children: () => h('div', { class: 'border-t border-line pt-2', 'data-close': true },
-                        Button({
-                            variant: 'destructive-ghost',
-                            size: 'md',
-                            block: true,
-                            leading: 'close',
-                            onClick: () => props.onClose?.(),
-                            children: () => locale.t('play.close.confirm')
-                        })
-                    )
-                })
+                )
             ),
             Show({
                 get when() { return lastGame(); },

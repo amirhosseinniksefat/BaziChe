@@ -412,10 +412,23 @@ export const standUp = async (tx: EntityManager, tableId: string, userId: string
         )
         .execute();
 
-    const remaining = await tx.getRepository(TableSeat).countBy({ tableId, userId: Not(IsNull()) });
+    // Only people count: a table whose last person got up is done, whatever system players still
+    // sit at it, since nobody is left to play with them and nobody can close it by hand. They get up
+    // with it, so none is left held by a table that is gone.
+    const remaining = await tx.getRepository(TableSeat).createQueryBuilder('s')
+        .where('s.table_id = :tableId and s.user_id is not null', { tableId })
+        .andWhere(notSystem('s.user_id'))
+        .getCount();
 
     if (remaining === 0)
     {
+        await tx.createQueryBuilder()
+            .delete()
+            .from(ConversationMember)
+            .where(isSystem('user_id'))
+            .andWhere(`conversation_id in (select c.id from conversations c where c.table_id = :tableId and c.kind = 'game')`, { tableId })
+            .execute();
+        await tx.getRepository(TableSeat).update({ tableId, userId: Not(IsNull()) }, { userId: null, joinedAt: null, ready: false });
         await tx.getRepository(Table).update(
             { id: tableId, status: Not('closed') },
             { status: 'closed', closedAt: () => 'now()' }

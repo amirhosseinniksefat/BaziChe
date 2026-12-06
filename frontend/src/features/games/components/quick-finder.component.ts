@@ -1,6 +1,5 @@
 import { useNavigate, createSignal, createMemo, h, Show, componentScope } from 'azerothjs';
 
-import FeatureOff from '../../wallet/components/feature-off.component.ts';
 import Button from '../../../shared/ui/button.ts';
 import Toggle from '../../../shared/ui/switch.ts';
 import Segmented, { type SegmentItem } from '../../../shared/ui/segmented.ts';
@@ -35,14 +34,18 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
         const toasts = useToasts();
         const vaults = useVault();
         const { navigate } = useNavigate();
-        const [game, setGame] = createSignal(props.game);
+        // Opened from one game's page, for that game only: there is no other game to pick here.
+        const game = () => props.game;
+        const named = createMemo(() =>
+        {
+            const entry = catalogue.games.find((one) => one.id === props.game);
+            return entry === undefined ? undefined : locale.t(entry.nameKey);
+        });
         const [ask, setAsk] = createSignal(recallAsk(props.game, catalogue.rules(props.game)));
         const [pending, setPending] = createSignal(false);
         const [stake, setStake] = createSignal(null as string | null);
         const rules = createMemo(() => catalogue.rules(game()));
-        const playable = createMemo(() => catalogue.games.filter((entry) => catalogue.playable(entry.id)));
         const formats = createMemo(() => formatsOf(rules()));
-        const several = createMemo(() => playable().length > 1);
         const sized = createMemo(() => formats().length > 1);
         const paced = createMemo(() => rules().modes.length > 1);
         const aimed = createMemo(() => rules().targets.length > 1);
@@ -81,15 +84,6 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
             if (!busy())
             {
                 setAsk.set(fitted(next, rules()));
-            }
-        };
-
-        const pick = (next: GameId) =>
-        {
-            if (!busy())
-            {
-                setGame.set(next);
-                setAsk.set(recallAsk(next, catalogue.rules(next)));
             }
         };
 
@@ -140,7 +134,7 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
         return h('div', { class: 'flex flex-col gap-5 p-5' },
             SheetHeader({
                 get title() { return locale.t('quickMatch.title'); },
-                get lead() { return locale.t('quickMatch.lead'); },
+                get accent() { return named(); },
                 onClose: () => props.close(false)
             }),
             h('div',
@@ -148,22 +142,6 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                     class: () => busy() ? 'flex flex-col gap-5 opacity-60' : 'flex flex-col gap-5',
                     inert: () => busy() ? '' : undefined
                 },
-                Show({
-                    get when() { return several(); },
-                    children: () => h('fieldset', { class: 'flex flex-col gap-2' },
-                        h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('quickMatch.game')),
-                        Segmented({
-                            block: true,
-                            get label() { return locale.t('quickMatch.game'); },
-                            get value() { return game(); },
-                            get items(): SegmentItem[]
-                            {
-                                return playable().map((entry) => ({ id: entry.id, label: locale.t(entry.nameKey) }));
-                            },
-                            onChange: (id) => pick(id as GameId)
-                        })
-                    )
-                }),
                 Show({
                     get when() { return sized(); },
                     children: () => h('fieldset', { class: 'flex flex-col gap-2' },
@@ -255,10 +233,6 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                                 ];
                             },
                             onChange: (id) => setStake.set(id === FREE ? null : id)
-                        }),
-                        Show({
-                            get when() { return paidOff(); },
-                            children: () => FeatureOff({ feature: 'paid', brief: true })
                         }),
                         Show({
                             get when() { return wagering(); },

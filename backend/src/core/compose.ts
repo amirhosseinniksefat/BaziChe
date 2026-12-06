@@ -6,6 +6,8 @@ import { createCallPort } from '../api/calls/index.ts';
 import { createChannelPort } from '../api/channels/index.ts';
 import { createChatPort } from '../api/chat/index.ts';
 import { createDevicePort } from '../api/devices/index.ts';
+import { createDiamondPort, createDiamonds, createDiamondService, type DiamondSweep } from '../api/diamonds/index.ts';
+import { createDiamondsChain } from './chain/diamonds.ts';
 import { createDonatePort, type DonateSweep } from '../api/donations/index.ts';
 import { createSocialPort } from '../api/friends/index.ts';
 import { createCataloguePort } from '../api/games/index.ts';
@@ -80,6 +82,7 @@ export interface Services extends Ports
         sweepShop(forMs: number): Promise<ShopSweep>;
         sweepDonations(forMs: number): Promise<DonateSweep>;
         sweepMarkets(forMs: number): Promise<MarketSweep>;
+        sweepDiamonds(forMs: number): Promise<DiamondSweep>;
 
         reconcile(forMs: number): Promise<ReconcileSweep>;
 
@@ -129,6 +132,19 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
     const { vaults, looksShop, orders, stakes, donations, forecasts, markets, reconciler, sampleWork } = money;
     const { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats } = sweep;
 
+    // Diamonds bought with money: one instance, so the API that opens and settles payments and the
+    // sweep that credits them share the same providers and the same treasury.
+    const diamonds = createDiamonds({
+        orders: createDiamondService(db),
+        chain: createDiamondsChain({ rpcUrl: config.rpcUrl, chainId: config.chainId, token: config.diamondsTokenAddress, treasuryKey: config.diamondsTreasuryKey }),
+        origin: config.origin,
+        sandbox: config.env !== 'production',
+        zarinpalMerchant: config.zarinpalMerchant,
+        zibalMerchant: config.zibalMerchant,
+        rialPerDiamond: config.rialPerDiamond,
+        note
+    });
+
     return {
         jobs: {
             sweepTurns,
@@ -140,6 +156,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
             sweepShop: (forMs) => orders.sweep(forMs),
             sweepDonations: (forMs) => donations.sweep(forMs),
             sweepMarkets: (forMs) => markets.sweep(forMs),
+            sweepDiamonds: (forMs) => diamonds.sweep(forMs),
             reconcile: (forMs) => reconciler.sweep(forMs),
             sample: sampleWork,
             waiting: () => table.waitingByGame(),
@@ -171,6 +188,8 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
         shop: createShopPort({ shop, live, courtesy, ringProfile, orders }),
 
         donate: createDonatePort({ donations }),
+
+        diamonds: createDiamondPort({ diamonds }),
 
         markets: createMarketPort({ markets }),
 

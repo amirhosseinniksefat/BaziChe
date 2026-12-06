@@ -167,6 +167,7 @@ export const admin: Pick<Dictionary, keyof typeof reference> = {
     'admin.worker.markets': 'Mercados',
     'admin.worker.shop': 'A loja',
     'admin.worker.gifts': 'Presentes',
+    'admin.worker.diamonds': 'Compras de diamantes',
     'admin.family.pages': 'Páginas',
     'admin.family.other': 'Outros endereços',
     'admin.refusal.ceiling': 'no limite',

@@ -33,6 +33,7 @@ import {
     CircleX,
     Clock,
     Coins,
+    CreditCard,
     Compass,
     CalendarDays,
     Copy,
@@ -123,6 +124,7 @@ import {
     UserPlus,
     UserRound,
     Globe,
+    Gem,
     Users,
     Volume2,
     VolumeX,
@@ -272,7 +274,9 @@ export const ALL_ICONS = {
     'file': FileText,
     'film': Film,
     'attach': Paperclip,
-    'poll': ListChecks
+    'poll': ListChecks,
+    'gem': Gem,
+    'bank-card': CreditCard
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ALL_ICONS;

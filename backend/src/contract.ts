@@ -32,6 +32,10 @@ export type { AlbumMark, ChatMessage, ConversationSummary, EpochState, FileAs, F
 export { deviceLine, namesDevice, RECOVERY_PROTOCOL, recoveryChallenge } from './api/devices/devices.contract.ts';
 export type { ArchiveList, Attestation, ConversationDevices, ConversationSigners, Device, DeviceList, PeerDevice, PeerSigner, RecoveryState } from './api/devices/devices.contract.ts';
 
+// api/diamonds
+export { bonusOf, DIAMOND_PACKS, isDiamondRefusal, isPack, METHOD_CURRENCY, PACK_BONUS_PERCENT, packPrice, PAY_METHODS, totalOf } from './api/diamonds/diamonds.contract.ts';
+export type { DiamondOffer, DiamondOrderState, DiamondOrderView, DiamondPayment, DiamondRefusal, PayCurrency, PayMethod } from './api/diamonds/diamonds.contract.ts';
+
 // api/donations
 export { isDonateRefusal } from './api/donations/donations.contract.ts';
 export type { DonationPaying, DonationPlayers, Donations, DonationsState, DonationView } from './api/donations/donations.contract.ts';

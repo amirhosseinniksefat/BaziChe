@@ -9,6 +9,8 @@ import { channelsRoutes } from './api/channels/channels.routes.ts';
 import type { ChatPort } from './api/chat/chat.contract.ts';
 import { chatRoutes } from './api/chat/chat.routes.ts';
 import type { DevicePort } from './api/devices/devices.contract.ts';
+import type { DiamondPort } from './api/diamonds/diamonds.contract.ts';
+import { diamondsRoutes } from './api/diamonds/diamonds.routes.ts';
 import { devicesRoutes } from './api/devices/devices.routes.ts';
 import type { DonatePort } from './api/donations/donations.contract.ts';
 import { donationsRoutes } from './api/donations/donations.routes.ts';
@@ -58,6 +60,7 @@ export type Ports =
     & { vault: VaultPort }
     & { wallet: WalletPort }
     & { donate: DonatePort }
+    & { diamonds: DiamondPort }
     & { markets: MarketPort }
     & { table: TablePort; party: PartyPort }
     & { match: MatchPort }
@@ -89,6 +92,7 @@ export function buildApi(ports: Ports)
         ...walletRoutes(ports, session),
         ...shopRoutes(ports, session),
         ...donationsRoutes(ports, session),
+        ...diamondsRoutes(ports, session),
         ...marketsRoutes(ports, session),
         ...supportRoutes(ports, session),
         ...friendsRoutes(ports, session),

@@ -123,6 +123,22 @@ export function loadServerConfig()
             adminWallet: optional('ADMIN_WALLET_ADDRESS'),
 
             /**
+             * Diamonds bought with money: a way to pay is open only with its merchant id and the
+             * price per Diamond both written. Zarinpal and Zibal both take Iranian bank cards
+             * through Shaparak, in rials.
+             */
+            zarinpalMerchant: optional('ZARINPAL_MERCHANT_ID', { secret: true }),
+            zibalMerchant: optional('ZIBAL_MERCHANT', { secret: true }),
+            rialPerDiamond: optional('DIAMOND_PRICE_RIAL'),
+
+            /**
+             * `ArcadeDiamonds`, and the treasury wallet a paid order's Diamonds are sent from. Its
+             * own key, never the referee's: a leak of it costs the stock it holds, nothing more.
+             */
+            diamondsTokenAddress: optional('DIAMONDS_TOKEN_ADDRESS'),
+            diamondsTreasuryKey: optional('DIAMONDS_TREASURY_KEY', { secret: true }),
+
+            /**
              * The proxy's ceiling on `/api` and `/ws`, in requests per minute per address. The proxy
              * meters those; this server reads the number only for the two sign-in routes, which get a
              * twentieth of it (`signInLimit`) and never fewer than ten. A load run raises it

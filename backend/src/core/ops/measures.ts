@@ -18,7 +18,7 @@ export const QUEUES = ['positions', 'claims', 'orders', 'gifts', 'locking', 'pay
 
 export type Queue = (typeof QUEUES)[number];
 
-export const WORKERS = ['stakes', 'markets', 'shop', 'gifts'] as const;
+export const WORKERS = ['stakes', 'markets', 'shop', 'gifts', 'diamonds'] as const;
 
 export type Worker = (typeof WORKERS)[number];
 
@@ -98,7 +98,7 @@ export interface Alert
 
 export const alertKey = (alert: Pick<Alert, 'alert' | 'about'>) => (alert.about === undefined ? alert.alert : `${ alert.alert }:${ alert.about }`);
 
-const PAYOUT_WORKERS: ReadonlySet<Worker> = new Set(['stakes', 'markets']);
+const PAYOUT_WORKERS: ReadonlySet<Worker> = new Set(['stakes', 'markets', 'diamonds']);
 
 /** Every alert the measures cross, in the order of `ALERT_KINDS`. */
 export function judge(measures: Measures)

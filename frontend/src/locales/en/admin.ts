@@ -155,6 +155,7 @@ export const admin = {
     'admin.worker.markets': 'Markets',
     'admin.worker.shop': 'The shop',
     'admin.worker.gifts': 'Gifts',
+    'admin.worker.diamonds': 'Diamond purchases',
     'admin.family.pages': 'Pages',
     'admin.family.other': 'Other addresses',
     'admin.refusal.ceiling': 'at the ceiling',

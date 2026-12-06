@@ -278,6 +278,28 @@ export function startJobs({ ports, chat, monitor, ops, log }: JobsStart)
         })
         .catch((error: unknown) => log.error('market sweep failed', { error })));
 
+    const diamondsTold = new Map<string, string>();
+
+    // Diamonds bought with money: card payments nobody came back from are asked about, stale ones
+    // given up on, and paid ones credited from the treasury. Every 15 s, not 3: Zarinpal is asked
+    // over the internet about each waiting card payment, and a buyer waits on a receipt anyway.
+    const stopDiamonds = repeating(15_000, 15_000, () => ports.jobs.sweepDiamonds(10_000)
+        .then(({ faults, ...moved }) =>
+        {
+            monitor.passed('diamonds', { faults: faults.map((one) => one.order) });
+
+            if (Object.values(moved).some((count) => count > 0))
+            {
+                log.info('diamond orders moved', moved);
+            }
+
+            for (const [order, error] of newlyFailed(diamondsTold, new Map(faults.map((one) => [one.order, one.error])), (said) => said))
+            {
+                log.warn('diamond order step failed', { order, error });
+            }
+        })
+        .catch((error: unknown) => log.error('diamond sweep failed', { error })));
+
     const reconcileTold = new Map<string, string>();
 
     const stopReconcile = repeating(30_000, 60_000, () => ports.jobs.reconcile(20_000)
@@ -314,6 +336,7 @@ export function startJobs({ ports, chat, monitor, ops, log }: JobsStart)
             stopShop();
             stopDonations();
             stopMarkets();
+            stopDiamonds();
             stopReconcile();
             stopSampling();
         }

@@ -10,7 +10,10 @@ import { describe, expect, it } from 'vitest';
  */
 const COMPOSED = [
     'features/account/pages/onboarding.page.ts',
-    'features/account/components/connect-dialog.component.ts'
+    'features/account/components/connect-dialog.component.ts',
+    'features/wallet/pages/diamonds.page.ts',
+    'features/wallet/pages/diamond-pay.page.ts',
+    'features/games/components/live-tables.component.ts'
 ];
 
 const SOURCES = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;

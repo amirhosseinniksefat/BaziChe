@@ -376,6 +376,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': 'دور آخر',
     'hokm.lastTrick.none': 'هنوز کسی دستی نبرده.',
     'hokm.sort': 'مرتب کن',
+    'hokm.unsort': 'به ترتیب پخش',
     'hokm.discard.yours': '{count} تا کارت بسوزون.',
     'hokm.discard.theirs': '{name} داره کارت می‌سوزونه.',
     'hokm.discard.put': 'این {count} تا رو بسوزون',

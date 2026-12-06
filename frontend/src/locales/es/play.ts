@@ -388,6 +388,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': 'Última ronda',
     'hokm.lastTrick.none': 'Todavía no se ha llevado ninguna baza.',
     'hokm.sort': 'Ordenar',
+    'hokm.unsort': 'Como se repartió',
     'hokm.discard.yours': 'Descarta {count} cartas boca abajo.',
     'hokm.discard.theirs': '{name} está descartando cartas boca abajo.',
     'hokm.discard.put': 'Descartar estas {count} boca abajo',

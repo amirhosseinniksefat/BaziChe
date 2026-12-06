@@ -984,12 +984,6 @@ export default function PlayPage()
                                             get target() { return arena(); },
                                             get onChat() { return floating() ? undefined : openChat(); },
                                             get onResign() { return resigning() ? () => void resign() : undefined; },
-                                            get onLeave()
-                                            {
-                                                return seated() && showing()
-                                                    ? () => void leave(board.match())
-                                                    : undefined;
-                                            },
                                             get voice() { return callAt(); },
                                             get hostVoice() { return hostVoice(); },
                                             get onHostVoice() { return switchVoice; },

@@ -385,6 +385,7 @@ export const play = {
     'hokm.lastTrick': 'Last Round',
     'hokm.lastTrick.none': 'No trick has been taken yet.',
     'hokm.sort': 'Sort',
+    'hokm.unsort': 'As dealt',
     'hokm.discard.yours': 'Put {count} cards face down.',
     'hokm.discard.theirs': '{name} is putting cards face down.',
     'hokm.discard.put': 'Put these {count} face down',

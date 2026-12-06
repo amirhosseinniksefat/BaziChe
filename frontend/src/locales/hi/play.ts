@@ -388,6 +388,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': 'पिछला दौर',
     'hokm.lastTrick.none': 'अभी तक कोई हाथ नहीं जीता गया।',
     'hokm.sort': 'छाँटो',
+    'hokm.unsort': 'जैसे बँटे',
     'hokm.discard.yours': '{count} पत्ते उल्टे रखो।',
     'hokm.discard.theirs': '{name} पत्ते उल्टे रख रहे हैं।',
     'hokm.discard.put': 'ये {count} पत्ते उल्टे रखो',

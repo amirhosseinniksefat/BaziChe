@@ -388,6 +388,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': 'Son tur',
     'hokm.lastTrick.none': 'Henüz el alınmadı.',
     'hokm.sort': 'Sırala',
+    'hokm.unsort': 'Dağıtıldığı gibi',
     'hokm.discard.yours': '{count} kart kapat.',
     'hokm.discard.theirs': 'Kart kapatıyor: {name}',
     'hokm.discard.put': 'Bu {count} kartı kapat',

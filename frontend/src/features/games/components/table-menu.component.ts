@@ -4,6 +4,7 @@ import Icon from '../../../shared/icons/icon.component.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useSettings } from '../../account/stores/settings.store.ts';
+import { useHandSort } from '../stores/hand-sort.store.ts';
 import type { IconName } from '../../../shared/icons/registry.ts';
 import type { OverlayProps } from '../../../shared/stores/overlay.store.ts';
 import { copyText } from '../../../shared/lib/clipboard.ts';
@@ -29,13 +30,13 @@ export default function TableMenu(props: OverlayProps & {
     onDeafen?: () => void;
     onVoiceManager?: () => void;
     onResign?: () => void;
-    onLeave?: () => void;
 })
 {
     return componentScope(() =>
     {
         const locale = useLocale();
         const settings = useSettings();
+        const handSort = useHandSort();
         const sound = createMemo(() => settings.settings().sound);
         const current = createMemo(() => settings.settings());
         const copyCode = () =>
@@ -44,7 +45,17 @@ export default function TableMenu(props: OverlayProps & {
         };
         const entries = createMemo(() => (() =>
         {
+            const sort = handSort.action();
             const list: Entry[] = [
+                // Offered by a board whose hand can be put in order, while it can.
+                ...(sort === null
+                    ? []
+                    : [{
+                        id: 'sort',
+                        icon: 'sort' as const,
+                        label: locale.t(handSort.sorted() ? 'hokm.unsort' : 'hokm.sort'),
+                        run: sort
+                    }]),
                 {
                     id: 'sound',
                     icon: sound() ? 'sound-off' : 'sound',
@@ -134,18 +145,6 @@ export default function TableMenu(props: OverlayProps & {
                     label: locale.t('match.resign'),
                     danger: true,
                     run: () => props.onResign?.()
-                });
-            }
-
-            if (props.onLeave !== undefined)
-            {
-                list.push({
-                    id: 'leave',
-                    icon: 'sign-out',
-                    label: locale.t('play.lobby.leave'),
-                    danger: true,
-                    flip: true,
-                    run: () => props.onLeave?.()
                 });
             }
 

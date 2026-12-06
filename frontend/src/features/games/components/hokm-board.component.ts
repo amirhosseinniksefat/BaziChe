@@ -1,14 +1,14 @@
-import { untrack, createSignal, createMemo, createEffect, onMount, h, Show, For, componentScope } from 'azerothjs';
+import { onCleanup, untrack, createSignal, createMemo, createEffect, onMount, h, Show, For, componentScope } from 'azerothjs';
 
 import CardFace from './card-face.component.ts';
 import TableResult, { RESULT_OUT, RESULT_WAIT } from './table-result.component.ts';
 import HokmSeat, { SIDE_TONE } from './hokm-seat.component.ts';
 import type { SeatMark } from './hokm-mark.component.ts';
 import { missesOf, plateTag, withMisses } from './plate-tag.ts';
-import IconButton from '../../../shared/ui/icon-button.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { FACE_KEY, SUITS, SUIT_ICON, arrangeHand, rankOf, suitOf, type Suit } from '../data/cards.ts';
 import { aroundTable, type Chair } from './table-seats.ts';
+import { useHandSort } from '../stores/hand-sort.store.ts';
 import { hokmOf } from '../../../engine/core/match.ts';
 import { outcomeOf } from '../../../engine/hokm/helpers/hokm.ts';
 import { handRows } from '../../../engine/hokm/hokm-hand.ts';
@@ -139,9 +139,9 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
         const device = useDevice();
         const people = usePeople();
         const settings = useSettings();
-        const [sorted, setSorted] = createSignal(false);
+        const handSort = useHandSort();
+        const sorted = handSort.sorted;
         const [picked, setPicked] = createSignal<number | null>(null);
-        const [blocked, setBlocked] = createSignal(false);
         const [carrying, setCarrying] = createSignal(false);
         const [shown, setShown] = createSignal<Felt | null>(null);
         const [lying, setLying] = createSignal<{ cards: readonly Laid[]; took: number } | null>(null);
@@ -532,12 +532,10 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
             if (!legal().has(card))
             {
                 setPicked.set(null);
-                setBlocked.set(true);
                 haptic('deny');
                 return;
             }
 
-            setBlocked.set(false);
             const pointer = event.detail === 0 ? '' : lastPointer || (event as PointerEvent).pointerType;
             const touch = pointer ? pointer === 'touch' || pointer === 'pen' : device.coarse();
             if (!touch || chosen() === card)
@@ -631,7 +629,6 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
                 setHoming.set(held.card);
                 homeward = { clone: held.clone, run: CARRIED };
                 setPicked.set(null);
-                setBlocked.set(false);
                 setCarrying.set(true);
                 haptic('tick');
             }
@@ -884,7 +881,6 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
             untrack(() =>
             {
                 setPicked.set(null);
-                setBlocked.set(false);
                 setCarrying.set(false);
                 if (grip !== null)
                 {
@@ -1144,7 +1140,15 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
             follow(before);
         };
 
-        const resort = () => rearrange(() => setSorted.set(!sorted()));
+        const resort = () => rearrange(() => handSort.set(!sorted()));
+
+        // The switch for the hand's order sits in the table's menu, there only while this hand can be sorted.
+        createEffect(() => handSort.offer(sortable() ? resort : null));
+        onCleanup(() =>
+        {
+            handSort.offer(null);
+            handSort.set(false);
+        });
 
         const stand = (card: number) => find(`.card-hold[data-card="${ card }"]`)?.focus({ preventScroll: true });
 
@@ -2883,8 +2887,7 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
                     children: () => h('div',
                         {
                             class: 'table-hand hokm-foot',
-                            'data-touch': () => device.coarse() ? 'true' : undefined,
-                            'data-tools': () => mine() !== undefined ? 'true' : undefined
+                            'data-touch': () => device.coarse() ? 'true' : undefined
                         },
                         h('section', { class: 'table-bar hokm-rail' },
                             h('p', { class: 'sr-only', 'aria-live': 'polite' }, () => says()),
@@ -2898,31 +2901,7 @@ export default function HokmBoard(props: { match: MatchView; events: EventBatch;
                                     () => locale.t('hokm.draw.glimpse', { card: cardSays(seen().card) })
                                 )
                             }),
-                            Show({
-                                get when()
-                                {
-                                    return myTurn() && (blocked() || chosen() !== null || (device.coarse() && legal().size > 0));
-                                },
-                                children: () => h('span', { class: 'hokm-hand-hint', role: 'status', dir: () => locale.dir() },
-                                    () => locale.t(
-                                        blocked()
-                                            ? 'hokm.follow'
-                                            : chosen() !== null ? 'helpers.hokm.tapAgain' : 'helpers.hokm.touchPick'
-                                    )
-                                )
-                            }),
                             h('span', { class: 'hokm-rail-end' },
-                                Show({
-                                    get when() { return sortable(); },
-                                    children: () => IconButton({
-                                        icon: 'sort',
-                                        get label() { return locale.t('hokm.sort'); },
-                                        variant: 'secondary',
-                                        get pressed() { return sorted(); },
-                                        class: 'hokm-sort',
-                                        get onClick() { return resort; }
-                                    })
-                                }),
                                 h('span', { class: 'hokm-chip hokm-bar-trump', 'aria-hidden': 'true' },
                                     Show({
                                         get when() { return trump(); },

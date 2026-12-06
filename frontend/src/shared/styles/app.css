@@ -2761,22 +2761,6 @@ svg.lobby-board
     padding-inline-end: var(--beside);
 }
 
-.hokm-rail .hokm-sort
-{
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border: 1px solid var(--color-line);
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--color-raised) 60%, transparent);
-    color: var(--color-muted);
-}
-
-.hokm-rail .hokm-sort[aria-pressed='true']
-{
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-}
-
 .hokm-foot
 {
     container: foot / inline-size;
@@ -2784,11 +2768,6 @@ svg.lobby-board
     grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 0.5rem;
     direction: ltr;
-}
-
-.hokm-foot[data-tools]
-{
-    grid-template-rows: minmax(2.75rem, auto) auto;
 }
 
 .table-bar.hokm-rail
@@ -2809,11 +2788,6 @@ svg.lobby-board
 {
     grid-column: 3;
     justify-content: flex-end;
-}
-
-.hokm-foot[data-tools] .hokm-rail-end
-{
-    min-inline-size: 2.75rem;
 }
 
 .hokm-foot > .hokm-hands
@@ -2988,7 +2962,7 @@ svg.lobby-board
     display: flex;
 }
 
-.hokm-stage[data-felt='cramped'] .hokm-foot[data-tools] .hokm-rail-end
+.hokm-stage[data-felt='cramped'] .hokm-foot .hokm-rail-end
 {
     min-inline-size: 8.75rem;
 }
@@ -3232,20 +3206,7 @@ svg.lobby-board
     outline-offset: -0.8rem;
 }
 
-.hokm-hand-hint
-{
-    grid-area: 1 / 2;
-    align-self: center;
-    justify-self: center;
-    min-inline-size: 0;
-    color: var(--color-text);
-    text-align: center;
-    text-wrap: balance;
-    font-size: var(--text-ui-xs);
-    line-height: 1.2;
-}
-
-.hokm-foot:is([data-touch], :has(.hokm-hand-hint)) > .hokm-hands
+.hokm-foot[data-touch] > .hokm-hands
 {
     grid-area: 2 / 1 / auto / -1;
     padding-inline: 0;

@@ -388,6 +388,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': '上一轮',
     'hokm.lastTrick.none': '还没有人赢过一墩。',
     'hokm.sort': '整理',
+    'hokm.unsort': '按发牌顺序',
     'hokm.discard.yours': '扣下 {count} 张牌。',
     'hokm.discard.theirs': '{name} 正在扣牌。',
     'hokm.discard.put': '扣下这 {count} 张',

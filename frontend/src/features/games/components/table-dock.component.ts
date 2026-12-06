@@ -19,7 +19,6 @@ export default function TableDock(props: {
     target?: HTMLElement | null;
     onChat?: () => void;
     onResign?: () => void;
-    onLeave?: () => void;
     voice?: string;
     hostVoice?: boolean;
     onHostVoice?: () => void;
@@ -74,8 +73,7 @@ export default function TableDock(props: {
                     ...(props.hostScope === undefined || props.onHostScope === undefined ? {} : { team: props.hostScope, onTeam: props.onHostScope }),
                     ...(props.voice !== undefined && voice.table() === props.voice ? { deaf: voice.deaf(), onDeafen: () => voice.toggleDeafen() } : {}),
                     ...(props.voice === undefined ? {} : { onVoiceManager: () => manageVoice(props.voice!) }),
-                    ...(props.onResign === undefined ? {} : { onResign: props.onResign }),
-                    ...(props.onLeave === undefined ? {} : { onLeave: props.onLeave })
+                    ...(props.onResign === undefined ? {} : { onResign: props.onResign })
                 },
                 { label: locale.t('play.menu.title') }
             );
@@ -147,16 +145,6 @@ export default function TableDock(props: {
                         get label() { return locale.t('match.resign'); },
                         variant: 'ghost',
                         onClick: () => props.onResign?.()
-                    })
-                }),
-                Show({
-                    get when() { return props.onLeave !== undefined; },
-                    children: () => IconButton({
-                        icon: 'sign-out',
-                        get label() { return locale.t('play.lobby.leave'); },
-                        variant: 'ghost',
-                        flip: true,
-                        onClick: () => props.onLeave?.()
                     })
                 })
             ),

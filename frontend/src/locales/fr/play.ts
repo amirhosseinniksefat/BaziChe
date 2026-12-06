@@ -388,6 +388,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'hokm.lastTrick': 'Dernier tour',
     'hokm.lastTrick.none': 'Aucune levée n’a encore été remportée.',
     'hokm.sort': 'Trier',
+    'hokm.unsort': 'Comme distribué',
     'hokm.discard.yours': 'Pose {count} cartes face cachée.',
     'hokm.discard.theirs': '{name} pose des cartes face cachée.',
     'hokm.discard.put': 'Poser ces {count} face cachée',

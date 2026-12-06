@@ -1327,7 +1327,8 @@ export default function PokerBoard(props: { match: MatchView; events: EventBatch
         const myRow = createMemo(() => view()?.seats.find((row) => row.seat === viewer()));
         const myChair = createMemo(() => felt().chairs.find((chair) => chair.seat === viewer()));
         const captioned = createMemo(() => settings.settings().hintOutcome);
-        const holding = createMemo(() => captioned() && mine() !== undefined ? handOf(felt()) : null);
+        // What the hand is worth now sits over the player's two cards whatever the hint settings say; the price of a call stays a hint.
+        const holding = createMemo(() => mine() !== undefined ? handOf(felt()) : null);
         const price = createMemo(() =>
         {
             const viewNow = view();
@@ -1502,7 +1503,7 @@ export default function PokerBoard(props: { match: MatchView; events: EventBatch
             { id: 'pot', label: locale.t('poker.preset.pot'), amount: potSizedNow(1) },
             { id: 'allin', label: locale.t('poker.preset.allin'), amount: high() }
         ]; });
-        const raiseTitle = createMemo(() => opening() ? locale.t('poker.bet') : locale.t('poker.raise'));
+        const raiseTitle = createMemo(() => locale.t('poker.raise'));
         const raiseSays = createMemo(() => { const chosenNow = chosen(); const highNow = high(); const chipsNow = chips(); return chosenNow >= highNow
             ? locale.t('poker.allin', { chips: chipsNow(highNow) })
             : (opening() ? locale.t('poker.betTo', { chips: chipsNow(chosenNow) }) : locale.t('poker.raiseTo', { chips: chipsNow(chosenNow) })); });
@@ -1599,8 +1600,6 @@ export default function PokerBoard(props: { match: MatchView; events: EventBatch
             return acting() && (wagerNow === 'call' ? callAllIn() : wagerNow === 'raise' && canRaise());
         });
         const ranged = createMemo(() => low() < high());
-        const raisable = createMemo(() => canRaise() && ranged());
-        const shoving = createMemo(() => canRaise() && !ranged());
         const named = createMemo(() => handSays() !== '');
         const callSays = createMemo(() => { const chipsNow = chips(); return callAllIn()
             ? locale.t('poker.callAllIn', { chips: chipsNow(myRow()?.stack ?? 0) })
@@ -2013,12 +2012,8 @@ export default function PokerBoard(props: { match: MatchView; events: EventBatch
                                 get when() { return named(); },
                                 children: () => h('p', { class: 'sr-only' }, () => handSays())
                             }),
-                            Show({
-                                get when() { return captioned(); },
-                                children: () => h('p', { class: 'poker-hand-name', 'aria-hidden': 'true' },
-                                    () => handBrief()
-                                )
-                            }),
+                            // Always there, empty between hands, so the row keeps its height whether a hand is named or not.
+                            h('p', { class: 'poker-hand-name', 'aria-hidden': 'true' }, () => handBrief()),
                             h('ul',
                                 {
                                     class: 'poker-hole',
@@ -2042,93 +2037,66 @@ export default function PokerBoard(props: { match: MatchView; events: EventBatch
                             )
                         ),
                         h('div', { class: 'poker-side', inert: () => choosing() },
+                            // All four answers stay in place for a player in the hand; the ones that cannot be given now are greyed.
                             Show({
-                                get when() { return acting(); },
+                                get when() { return mine() !== undefined && myRow() !== undefined; },
                                 children: () => h('div', { class: 'poker-acts' },
-                                    Show({
-                                        get when() { return owing(); },
-                                        children: () => h('button',
-                                            {
-                                                type: 'button',
-                                                class: 'poker-thing',
-                                                disabled: () => board.busy(),
-                                                onClick: () => void act('fold')
-                                            },
-                                            h('span', { class: 'poker-muck', 'aria-hidden': 'true' },
-                                                h('span', { class: 'card-back' }),
-                                                h('span', { class: 'card-back' })
-                                            ),
-                                            h('span', { class: 'poker-thing-says' }, () => locale.t('poker.fold'))
-                                        )
-                                    }),
-                                    Show({
-                                        get when() { return owing(); },
-                                        fallback: () => h('button',
-                                            {
-                                                type: 'button',
-                                                class: 'poker-thing',
-                                                disabled: () => board.busy(),
-                                                onClick: () => void act('check')
-                                            },
-                                            h('span',
-                                                { class: 'poker-disc', 'data-act': 'check', 'aria-hidden': 'true' },
-                                                Icon({ name: 'hand', get size() { return 22; } })
-                                            ),
-                                            h('span', { class: 'poker-thing-says' }, () => locale.t('poker.check'))
+                                    h('button',
+                                        {
+                                            type: 'button',
+                                            class: 'poker-thing',
+                                            disabled: () => !acting() || !owing() || board.busy(),
+                                            onClick: () => void act('fold')
+                                        },
+                                        h('span',
+                                            { class: 'poker-disc', 'data-act': 'fold', 'aria-hidden': 'true' },
+                                            Icon({ name: 'poker-fold', get size() { return 26; } })
                                         ),
-                                        children: () => h('button',
-                                            {
-                                                type: 'button',
-                                                class: 'poker-thing',
-                                                disabled: () => board.busy(),
-                                                onClick: (event: MouseEvent) => callAllIn() && touchPress(event)
-                                                    ? openWager(event, 'call')
-                                                    : void act('call')
-                                            },
-                                            h('span',
-                                                { class: 'poker-disc', 'data-act': 'call', 'aria-hidden': 'true' }
-                                            ),
-                                            h('span', { class: 'poker-thing-says' }, () => callSays())
-                                        )
-                                    }),
-                                    Show({
-                                        get when() { return raisable(); },
-                                        children: () => h('button',
-                                            {
-                                                type: 'button',
-                                                class: 'poker-thing',
-                                                'aria-expanded': () => wager() === 'raise',
-                                                disabled: () => board.busy(),
-                                                onClick: (event: MouseEvent) => openWager(event, 'raise')
-                                            },
-                                            h('span',
-                                                { class: 'poker-disc', 'data-act': 'raise', 'aria-hidden': 'true' },
-                                                Icon({ name: 'add', get size() { return 22; } })
-                                            ),
-                                            h('span', { class: 'poker-thing-says' },
-                                                () => opening() ? locale.t('poker.bet') : locale.t('poker.raise')
-                                            )
-                                        )
-                                    }),
-                                    Show({
-                                        get when() { return shoving(); },
-                                        children: () => h('button',
-                                            {
-                                                type: 'button',
-                                                class: 'poker-thing',
-                                                disabled: () => board.busy(),
-                                                onClick: (event: MouseEvent) => touchPress(event)
-                                                    ? openWager(event, 'raise')
-                                                    : void raise()
-                                            },
-                                            h('span',
-                                                { class: 'poker-disc', 'data-act': 'allin', 'aria-hidden': 'true' }
-                                            ),
-                                            h('span', { class: 'poker-thing-says' },
-                                                () => locale.t('poker.allin', { chips: chips()(high()) })
-                                            )
-                                        )
-                                    })
+                                        h('span', { class: 'poker-thing-says' }, () => locale.t('poker.fold'))
+                                    ),
+                                    h('button',
+                                        {
+                                            type: 'button',
+                                            class: 'poker-thing',
+                                            disabled: () => !acting() || owing() || board.busy(),
+                                            onClick: () => void act('check')
+                                        },
+                                        h('span',
+                                            { class: 'poker-disc', 'data-act': 'check', 'aria-hidden': 'true' },
+                                            Icon({ name: 'poker-check', get size() { return 26; } })
+                                        ),
+                                        h('span', { class: 'poker-thing-says' }, () => locale.t('poker.check'))
+                                    ),
+                                    h('button',
+                                        {
+                                            type: 'button',
+                                            class: 'poker-thing',
+                                            disabled: () => !acting() || !owing() || board.busy(),
+                                            onClick: (event: MouseEvent) => callAllIn() && touchPress(event)
+                                                ? openWager(event, 'call')
+                                                : void act('call')
+                                        },
+                                        h('span',
+                                            { class: 'poker-disc', 'data-act': 'call', 'aria-hidden': 'true' },
+                                            Icon({ name: 'poker-call', get size() { return 26; } })
+                                        ),
+                                        h('span', { class: 'poker-thing-says' }, () => acting() && owing() ? callSays() : locale.t('poker.callBare'))
+                                    ),
+                                    // All in is the top of the raise: it is offered inside the raise's sheet, not as a button of its own.
+                                    h('button',
+                                        {
+                                            type: 'button',
+                                            class: 'poker-thing',
+                                            'aria-expanded': () => wager() === 'raise',
+                                            disabled: () => !canRaise() || board.busy(),
+                                            onClick: (event: MouseEvent) => openWager(event, 'raise')
+                                        },
+                                        h('span',
+                                            { class: 'poker-disc', 'data-act': 'raise', 'aria-hidden': 'true' },
+                                            Icon({ name: 'poker-raise', get size() { return 26; } })
+                                        ),
+                                        h('span', { class: 'poker-thing-says' }, () => locale.t('poker.raise'))
+                                    )
                                 )
                             })
                         )

@@ -1374,7 +1374,8 @@ html:has(.site-drawer[open], [data-wallet-dialog])
 .poker-table
 {
     --plate-surface: color-mix(in srgb, var(--poker-felt) 38%, #111321);
-    --plate-edge: color-mix(in srgb, var(--poker-rail) 30%, #c9b28f);
+    /* A faint edge: the plate is told apart by its fill, the line round it only softens it. */
+    --plate-edge: color-mix(in srgb, color-mix(in srgb, var(--poker-rail) 30%, #c9b28f) 22%, transparent);
 }
 
 .yard-badge .table-plate
@@ -3637,16 +3638,18 @@ svg.lobby-board
     --u: 1cqmin;
     --face: clamp(1.75rem, var(--u) * 9, 3.5rem);
     --type: clamp(0.75rem, var(--u) * 3.25, 1rem);
-    --pill-w: clamp(6.5rem, var(--u) * 34, 15rem);
-    --col-w: clamp(3.75rem, var(--u) * 17, 8rem);
+    --pill-w: clamp(8rem, var(--u) * 40, 16rem);
+    --col-w: clamp(4.75rem, var(--u) * 21, 9rem);
     --back-w: clamp(1.35rem, var(--u) * 8.4, 4.5rem);
     --shown-w: clamp(1.9rem, var(--u) * 14.25, 6.4rem);
     --gap: clamp(0.2rem, var(--u), 0.5rem);
 }
 
+/* On a tall table the five cards lie three over two, larger; on a wide one, in one row. */
 .poker-centre
 {
-    --card-w: clamp(2.2rem, min(14.5cqw, 19.5cqh), 8rem);
+    --card-w: clamp(2.2rem, min(17cqw, 22cqh), 8rem);
+    --board-row: 3;
 
     position: absolute;
     left: 50%;
@@ -3677,6 +3680,7 @@ svg.lobby-board
     .poker-centre
     {
         --card-w: clamp(2.2rem, min(11.7cqw, 19.5cqh), 8rem);
+        --board-row: 5;
     }
 }
 
@@ -3691,7 +3695,10 @@ svg.lobby-board
 .poker-board
 {
     display: flex;
+    inline-size: calc(var(--card-w) * var(--board-row) + var(--card-w) * 0.09 * (var(--board-row) - 1));
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: calc(var(--card-w) * 0.09);
 }
 
@@ -3728,6 +3735,7 @@ svg.lobby-board
     padding: 0.25em 0.85em;
     border-radius: 999px;
     background: rgb(0 0 0 / 0.35);
+    font-size: 1.17em;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -3884,6 +3892,7 @@ svg.lobby-board
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: 'face name' 'face line';
     inline-size: var(--pill-w);
+    border-radius: 1rem;
     padding-inline-end: calc(var(--face) * 0.34);
 }
 
@@ -4400,7 +4409,7 @@ svg.lobby-board
         grid-template-areas: 'name' 'line';
         justify-items: center;
         padding: 0.2rem 0.3rem;
-        border-radius: 0.6rem;
+        border-radius: 1rem;
         text-align: center;
     }
 
@@ -4439,9 +4448,10 @@ svg.lobby-board
 .poker-side
 {
     grid-area: 1 / 3;
+    align-self: stretch;
     justify-self: start;
     display: flex;
-    align-items: flex-end;
+    align-items: stretch;
     gap: 0.75rem;
     margin-inline-start: 0.75rem;
 }
@@ -4563,14 +4573,14 @@ svg.lobby-board
     }
 }
 
-/* The reader's buttons: as big as the room beside their cards allows, never smaller than a thumb. */
+/* The reader's buttons: square tiles as tall as the row beside their cards, never smaller than a thumb. */
 .poker-acts
 {
     --act: clamp(2.75rem, 13cqi, 3.5rem);
 
     display: flex;
     min-inline-size: 9.5rem;
-    align-items: flex-end;
+    align-items: stretch;
     gap: calc(var(--act) * 0.22);
 }
 
@@ -4578,109 +4588,189 @@ svg.lobby-board
 {
     position: relative;
     display: flex;
+    flex: 1;
     min-inline-size: var(--act);
-    flex-direction: column;
+    flex-direction: column-reverse;
     align-items: center;
     gap: 0.25rem;
-    border-radius: 0.5rem;
+    /* The tile's own corner and two pixels out: the focus ring runs round the tile and still fits between two of them. */
+    border-radius: 0.75rem;
+    outline-offset: 2px;
     cursor: pointer;
 }
 
 .poker-thing:disabled
 {
     cursor: default;
-    opacity: 0.6;
+}
+
+.poker-thing:disabled > .poker-thing-says
+{
+    opacity: 0.5;
 }
 
 .poker-thing-says
 {
     color: var(--color-muted);
-    font-size: var(--text-ui-xs);
+    font-size: var(--text-ui-sm);
     font-weight: 700;
     line-height: 1.1;
     white-space: nowrap;
 }
 
+/*
+ * Each answer is a plaque, the square chip of a casino: a glossy rim with four inserts let into it, a
+ * well sunk inside the rim for the picture, and a lip under the face that a press pushes down.
+ * --chip is the plaque's colour; its lights, shades and edge are all mixed from it, so a new answer
+ * only names a colour.
+ */
 .poker-disc
 {
+    --chip: color-mix(in oklab, var(--line-strong) 78%, black);
+    --chip-ink: white;
+    --chip-mark: rgb(255 255 255 / 0.72);
+    --chip-rim: 0.25rem;
+    --chip-lip: 0.1875rem;
+    --chip-edge: 0 0 0 1px color-mix(in oklab, var(--chip) 36%, black);
+    --chip-cast: 0 0.5rem 0.75rem -0.375rem color-mix(in oklab, var(--shadow-ink) 85%, transparent);
+
+    position: relative;
+    isolation: isolate;
     display: flex;
     box-sizing: border-box;
-    inline-size: var(--act);
-    block-size: var(--act);
+    flex: 1;
+    inline-size: 100%;
+    min-block-size: var(--act);
     align-items: center;
     justify-content: center;
-    border: 3px dashed rgb(255 255 255 / 0.85);
-    border-radius: 999px;
-    background: var(--color-raised);
-    color: white;
-    box-shadow: 0 0 0 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.7);
-    transition: translate 140ms var(--ease-ui, ease), box-shadow 140ms ease;
+    border-radius: 0.75rem;
+    background:
+        radial-gradient(130% 80% at 50% -14%, rgb(255 255 255 / 0.36), transparent 62%),
+        linear-gradient(180deg, color-mix(in oklab, var(--chip) 82%, white), var(--chip) 46%, color-mix(in oklab, var(--chip) 78%, black));
+    color: var(--chip-ink);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.45),
+        inset 0 calc(-1 * var(--chip-lip)) 0 color-mix(in oklab, var(--chip) 50%, black),
+        inset 0 calc(-1 * var(--chip-lip) - 1px) 0 rgb(255 255 255 / 0.16),
+        var(--chip-edge),
+        var(--chip-cast);
+    transition: translate 140ms var(--ease-ui, ease), box-shadow 140ms ease, filter 140ms ease;
 }
 
+/* The inserts: one light bar let into the middle of each side of the rim, as on a chip's edge. */
+.poker-disc::before
+{
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 var(--chip-lip);
+    border-radius: inherit;
+    background:
+        linear-gradient(var(--chip-mark), var(--chip-mark)) 50% 0 / 0.75rem var(--chip-rim) no-repeat,
+        linear-gradient(var(--chip-mark), var(--chip-mark)) 50% 100% / 0.75rem var(--chip-rim) no-repeat,
+        linear-gradient(var(--chip-mark), var(--chip-mark)) 0 50% / var(--chip-rim) 0.75rem no-repeat,
+        linear-gradient(var(--chip-mark), var(--chip-mark)) 100% 50% / var(--chip-rim) 0.75rem no-repeat;
+}
+
+/* The well: a shade darker than the rim, shadowed at its top edge and lit at its bottom one, with a soft light behind the picture. */
+.poker-disc::after
+{
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: var(--chip-rim) var(--chip-rim) calc(var(--chip-rim) + var(--chip-lip));
+    border-radius: calc(0.75rem - var(--chip-rim));
+    background:
+        radial-gradient(circle at 50% 46%, rgb(255 255 255 / 0.16), transparent 58%),
+        linear-gradient(180deg, color-mix(in oklab, var(--chip) 80%, black), color-mix(in oklab, var(--chip) 92%, black));
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(0 0 0 / 0.18), 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+/*
+ * The picture sits in the middle of the face, not of the face and its lip, and is struck into the well.
+ * It is sized off the tile, so it fills the same share of the well on a narrow phone and a wide one.
+ */
+.poker-disc > svg
+{
+    inline-size: clamp(1.5rem, 52%, 2rem);
+    block-size: auto;
+    margin-block-end: var(--chip-lip);
+    filter: drop-shadow(0 1px 0 color-mix(in oklab, var(--chip) 40%, black));
+}
+
+.poker-disc[data-act='fold']
+{
+    --chip: var(--danger-fill);
+}
+
+/* Madder is pale on a dark page and deep on a light one; the ink made to sit on a tone follows it. */
 .poker-disc[data-act='call']
 {
-    background: var(--madder);
+    --chip: var(--madder);
+    --chip-ink: var(--bright-ink);
+    --chip-mark: rgb(255 255 255 / 0.9);
 }
 
 .poker-disc[data-act='raise']
 {
-    background: var(--accent-fill);
-}
-
-.poker-disc[data-act='allin']
-{
-    border-color: var(--bright-ink);
-    background: var(--gold);
+    --chip: var(--accent-fill);
 }
 
 .poker-thing[aria-expanded='true'] > .poker-disc
 {
-    translate: 0 -0.3rem;
-    box-shadow: 0 0 0 2px var(--accent), 0 10px 18px -6px rgb(0 0 0 / 0.7);
-}
+    --chip-edge: 0 0 0 2px var(--accent);
+    --chip-cast: 0 0.75rem 1rem -0.375rem color-mix(in oklab, var(--shadow-ink) 85%, transparent);
 
-.poker-muck
-{
-    --back-w: calc(var(--act) * 0.51);
-
-    position: relative;
-    display: block;
-    inline-size: var(--act);
-    block-size: var(--act);
-    transition: translate 140ms var(--ease-ui, ease);
-}
-
-.poker-muck > .card-back
-{
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    translate: -80% -46%;
-    rotate: -16deg;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 4px 8px -3px rgb(0 0 0 / 0.7);
-}
-
-.poker-muck > .card-back + .card-back
-{
-    translate: -24% -58%;
-    rotate: 9deg;
+    /* Raised by what is left of the gap under the label once the ring has taken its two pixels. */
+    translate: 0 -0.125rem;
 }
 
 @media (hover: hover)
 {
-    .poker-thing:enabled:hover > .poker-disc,
-    .poker-thing:enabled:hover > .poker-muck
+    .poker-thing:enabled:hover > .poker-disc
     {
-        translate: 0 -0.2rem;
+        --chip-cast: 0 0.75rem 1rem -0.375rem color-mix(in oklab, var(--shadow-ink) 85%, transparent);
+
+        translate: 0 -0.125rem;
+        filter: brightness(1.08);
     }
+}
+
+/* Pressed: the lip gives way under the face, which sinks by what the lip lost while the foot of the tile stays put. */
+.poker-thing:enabled:active > .poker-disc
+{
+    --chip-lip: 1px;
+    --chip-cast: 0 0.125rem 0.25rem -0.125rem color-mix(in oklab, var(--shadow-ink) 85%, transparent);
+
+    margin-block-start: 0.125rem;
+    translate: none;
+    filter: brightness(0.94);
+}
+
+/*
+ * An answer that cannot be given now keeps its place and its picture, drained of colour and lying flat:
+ * no lip, no shadow. It fades into the page rather than darkening, so it recedes on a light page too.
+ */
+.poker-thing:disabled > .poker-disc
+{
+    --chip-lip: 1px;
+    --chip-cast: 0 0 0 0 transparent;
+
+    opacity: 0.5;
+    filter: saturate(0.15);
 }
 
 @media (prefers-reduced-motion: reduce)
 {
-    .poker-disc,
-    .poker-muck
+    .poker-disc
     {
         transition: none;
+    }
+
+    /* Under the pointer the tile only brightens: a tile that jumps as the pointer crosses it is movement too. */
+    .poker-thing:enabled:hover > .poker-disc
+    {
+        translate: none;
     }
 }
 
@@ -4855,7 +4945,8 @@ svg.lobby-board
     {
         --card-w: clamp(3rem, 14.5cqi, 4rem);
         grid-template-columns: auto minmax(0, 1fr);
-        grid-template-rows: auto auto;
+        /* The price line, when shown, takes what it needs; the buttons take the rest of the cards' height. */
+        grid-template-rows: auto 1fr;
         column-gap: 0.5rem;
         align-items: center;
         padding-inline: 0.25rem;
@@ -4869,11 +4960,12 @@ svg.lobby-board
 
     .poker-hand-name
     {
-        max-inline-size: calc(2 * var(--card-w) + 0.375rem);
+        /* One line always, cut short if it must: a name that wrapped would make the whole row taller. */
+        inline-size: calc(2 * var(--card-w) + 0.375rem);
         min-inline-size: 0;
-        inline-size: auto;
         margin: 0;
-        white-space: normal;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .poker-cost
@@ -4883,13 +4975,15 @@ svg.lobby-board
         width: auto;
         height: auto;
         margin: 0;
-        overflow: visible;
         clip-path: none;
         clip: auto;
+        overflow: hidden;
         color: var(--color-muted);
         font-size: var(--text-ui-xs);
         text-align: center;
-        white-space: normal;
+        /* One line, like the hand's name, so a long price never grows the row. */
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .poker-side
@@ -4910,7 +5004,7 @@ svg.lobby-board
         grid-auto-flow: column;
         inline-size: 100%;
         min-inline-size: 0;
-        align-items: start;
+        align-items: stretch;
         gap: 0.25rem;
     }
 

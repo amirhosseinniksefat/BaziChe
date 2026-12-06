@@ -137,6 +137,62 @@ import {
 
 import { registerIcons } from './registry.ts';
 
+/*
+ * The four answers at a poker table, drawn here because lucide has no mucked hand, no tap on the felt
+ * and no stack of chips. They keep lucide's 24 grid and the icon's own 1.75 line for the shape; FINE is
+ * the thinner line of the detail inside it (an edge stripe, a ripple), and TINT the wash that sets the
+ * near face apart from what is behind it.
+ */
+const FINE = { 'stroke-width': 1.25 };
+const TINT = { fill: 'currentColor', 'fill-opacity': 0.22 };
+
+/** Two cards thrown in face down: the near one over the far one, three lines of speed behind them. */
+const POKER_FOLD: IconNode = [
+    ['path', { d: 'M1.75 8.5H4', ...FINE }],
+    ['path', { d: 'M1 12h3.25', ...FINE }],
+    ['path', { d: 'M2.25 15.5H5', ...FINE }],
+    // The far card stops short of the near one, so no line of it shows through.
+    ['path', { d: 'M11.7 4.8 7.26 5.43a1.6 1.6 0 0 0-1.37 1.81l1.3 9.21A1.6 1.6 0 0 0 9 17.81l.54-.08' }],
+    ['path', { d: 'M14.69 4.79l5.14 1.29A1.6 1.6 0 0 1 21 8.02l-2.25 9.02a1.6 1.6 0 0 1-1.94 1.17l-5.14-1.29a1.6 1.6 0 0 1-1.17-1.94l2.25-9.02a1.6 1.6 0 0 1 1.94-1.17z', ...TINT }],
+    ['path', { d: 'M16.38 8.98l1.12 2.96-2.38 2.08L14 11.06z', ...FINE }]
+];
+
+/** A hand tapping the table with one finger, which is how a check is said without a word: lucide's pointer turned over, at four fifths, over the ripple of the tap. */
+const POKER_CHECK: IconNode = [
+    ['path', { d: 'M16.8 10.6v.8a1.6 1.6 0 0 1-1.6 1.6 1.6 1.6 0 0 1-1.6-1.6' }],
+    ['path', { d: 'M13.6 11.4v.8a1.6 1.6 0 0 1-1.6 1.6 1.6 1.6 0 0 1-1.6-1.6v-.8' }],
+    ['path', { d: 'M10.4 11.8v4.4a1.6 1.6 0 0 1-1.6 1.6 1.6 1.6 0 0 1-1.6-1.6v-8' }],
+    ['path', { d: 'M16.8 10.6a1.6 1.6 0 1 0 3.2 0V8.2a6.4 6.4 0 0 0-6.4-6.4H12c-2.24 0-3.6.69-4.79 1.87L4.33 6.55a1.6 1.6 0 0 0 2.26 2.26L8 7.4' }],
+    ['path', { d: 'M5.8 20.3c.7.9 1.8 1.4 3 1.4s2.3-.5 3-1.4', ...FINE }],
+    ['path', { d: 'M3.6 18.5l-1.3-.9', ...FINE }],
+    ['path', { d: 'M14 18.5l1.3-.9', ...FINE }]
+];
+
+/** A stack of three chips, their edge stripes out of step the way a stack's are. */
+const POKER_CALL: IconNode = [
+    ['ellipse', { cx: 12, cy: 6.5, rx: 8, ry: 3.25, ...TINT }],
+    ['path', { d: 'M4 6.5V10c0 1.8 3.58 3.25 8 3.25s8-1.45 8-3.25V6.5' }],
+    ['path', { d: 'M4 10v3.75C4 15.55 7.58 17 12 17s8-1.45 8-3.25V10' }],
+    ['path', { d: 'M4 13.75v3.75c0 1.8 3.58 3.25 8 3.25s8-1.45 8-3.25v-3.75' }],
+    ['path', { d: 'M9 9.6V13', ...FINE }],
+    ['path', { d: 'M15 9.6V13', ...FINE }],
+    ['path', { d: 'M12 13.25V17', ...FINE }],
+    ['path', { d: 'M9 16.8v3.7', ...FINE }],
+    ['path', { d: 'M15 16.8v3.7', ...FINE }]
+];
+
+/** A shorter stack with an arrow rising beside it: more chips than the bet that stands. */
+const POKER_RAISE: IconNode = [
+    ['ellipse', { cx: 8.5, cy: 11.75, rx: 6, ry: 2.75, ...TINT }],
+    ['path', { d: 'M2.5 11.75V15c0 1.52 2.69 2.75 6 2.75s6-1.23 6-2.75v-3.25' }],
+    ['path', { d: 'M2.5 15v3.25C2.5 19.77 5.19 21 8.5 21s6-1.23 6-2.75V15' }],
+    ['path', { d: 'M8.5 14.5v3.25', ...FINE }],
+    ['path', { d: 'M5.5 17.4v3', ...FINE }],
+    ['path', { d: 'M11.5 17.4v3', ...FINE }],
+    ['path', { d: 'M19 14V3.25' }],
+    ['path', { d: 'M15.75 6.5 19 3.25l3.25 3.25' }]
+];
+
 export const ALL_ICONS = {
     'activity': Activity,
     'add': Plus,
@@ -276,7 +332,11 @@ export const ALL_ICONS = {
     'attach': Paperclip,
     'poll': ListChecks,
     'gem': Gem,
-    'bank-card': CreditCard
+    'bank-card': CreditCard,
+    'poker-fold': POKER_FOLD,
+    'poker-check': POKER_CHECK,
+    'poker-call': POKER_CALL,
+    'poker-raise': POKER_RAISE
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ALL_ICONS;

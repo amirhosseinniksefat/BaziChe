@@ -1,0 +1,53 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Capacitor in frontend
+        working-directory: frontend
+        run: |
+          npm install @capacitor/core @capacitor/cli
+          npx cap init "BaziChe" com.amirsefat.baziche --web-dir=dist
+          npx cap add android
+
+      - name: Point app at Railway server
+        working-directory: frontend
+        run: |
+          python3 -c "
+          import json
+          with open('capacitor.config.ts') as f:
+              content = f.read()
+          content = content.replace('webDir: \"dist\"', 'webDir: \"dist\",\n  server: { url: \"https://baziche-production.up.railway.app\", cleartext: false }')
+          with open('capacitor.config.ts', 'w') as f:
+              f.write(content)
+          "
+
+      - name: Build frontend and sync
+        working-directory: frontend
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: frontend/android
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baziche-debug-apk
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk

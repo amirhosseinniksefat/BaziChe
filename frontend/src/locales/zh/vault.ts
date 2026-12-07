@@ -59,6 +59,10 @@ export const vault: Pick<Dictionary, keyof typeof reference> = {
     'fair.chain.taken': '金库在锁定押注时核验了这些签名。玩家自己取回了押注，所以这些秘密从未提交给它。',
     'fair.chain.back': '押注已退回',
     'fair.chain.giving': '押注还没有退回。',
+    'fair.coins.title': 'The coins',
+    'fair.coins.lead': 'Each player put in {entry} coins, and each winner takes {prize} coins.',
+    'fair.coins.back': 'The game ended with no winner, so every entry went back to its player.',
+    'fair.coins.paying': 'The prize has not landed yet.',
     'fair.limits.title': '这里无法说明的事',
     'fair.limits.dice': '服务器在最后一位玩家签名时得知种子，所以它仍可能拒绝锁定一局，而所有人都会看到锁定失败；它无法更改已锁定牌局中的任何一次掷骰。它也能在掷骰之前算出每一次结果，所以这只能说明没有任何掷骰被更改，而不能说明没有人提前得知。',
     'fair.limits.cards': '服务器在最后一位玩家签名时得知种子，所以它仍可能拒绝锁定一局，而所有人都会看到锁定失败；它无法更改已锁定牌局中的任何一张牌。牌由它来发，所以牌局进行时它知道每一张暗牌，任何发牌人都是如此。而且这局发出的每一张牌现在都能算出来，包括没人亮出的手牌。'

@@ -4,7 +4,7 @@ import type { DataSource } from 'typeorm';
 import { may, ownersOf, shownOwnersOf, type Ability, type AbleTo, type GrantedRole } from '../../api/admin/admin.contract.ts';
 import { createNoticeService, createPeopleService } from '../../api/admin/index.ts';
 import { isAdminAddress } from '../../api/auth/auth.contract.ts';
-import { createIdentityService, noopMail, noopSms, smtpMail } from '../../api/auth/index.ts';
+import { createIdentityService, noopMail, noopSms, resendMail, smtpMail } from '../../api/auth/index.ts';
 import type { CoinService } from '../../api/coins/index.ts';
 import { createCallService } from '../../api/calls/index.ts';
 import { createChatService, createFranking } from '../../api/chat/index.ts';
@@ -73,19 +73,27 @@ export function createServices(db: DataSource, config: ServerConfig, deps: { coi
     });
 
     /**
-     * Sending the activation code to a real email: the SMTP account that sends it. Written
-     * empty, the test sender stays in place and the code is written to the server log
-     * instead — a real player receives nothing until the user and the app password are
-     * written. The host and port fall back to Gmail's when left empty.
+     * Sending the activation code to a real email. Resend's HTTPS API is tried first:
+     * Railway blocks outbound SMTP outright (ports 25/465/587 all time out from its
+     * network), so plain SMTP cannot send from there. Written empty, the SMTP account
+     * below is tried; written empty too, the test sender stays in place and the code is
+     * written to the server log instead — a real player receives nothing until a sender
+     * is written. Without a verified domain in Resend, the sender must be
+     * `onboarding@resend.dev` and the recipient must be the Resend account's own email.
      */
-    const mail = config.smtpUser !== '' && config.smtpPass !== ''
-        ? smtpMail({
-            host: config.smtpHost !== '' ? config.smtpHost : 'smtp.gmail.com',
-            port: config.smtpPort !== '' ? Number.parseInt(config.smtpPort, 10) || 587 : 587,
-            user: config.smtpUser,
-            pass: config.smtpPass
+    const mail = config.resendApiKey !== ''
+        ? resendMail({
+            apiKey: config.resendApiKey,
+            from: config.resendFrom !== '' ? config.resendFrom : 'onboarding@resend.dev'
         })
-        : noopMail;
+        : config.smtpUser !== '' && config.smtpPass !== ''
+            ? smtpMail({
+                host: config.smtpHost !== '' ? config.smtpHost : 'smtp.gmail.com',
+                port: config.smtpPort !== '' ? Number.parseInt(config.smtpPort, 10) || 587 : 587,
+                user: config.smtpUser,
+                pass: config.smtpPass
+            })
+            : noopMail;
 
     const identity = createIdentityService(db, {
         origin: config.origin,

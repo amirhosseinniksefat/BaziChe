@@ -17,6 +17,7 @@ import {
     parseEventLogs,
     recoverTypedDataAddress,
     stringToHex,
+    toHex,
     type Address,
     type Hex
 } from 'viem';
@@ -148,6 +149,17 @@ export interface VaultCall
     chainId: number;
     gasPrice: bigint | null;
 }
+
+/** A vault call as a wallet call: what a staff member signs to carry it out. */
+export const wireCall = (from: Address, call: VaultCall) =>
+    ({
+        from,
+        to: call.to,
+        data: call.data,
+        value: toHex(call.value),
+        chainId: call.chainId,
+        ...(call.gasPrice === null ? {} : { gasPrice: toHex(call.gasPrice) })
+    });
 
 export interface VaultLedger
 {

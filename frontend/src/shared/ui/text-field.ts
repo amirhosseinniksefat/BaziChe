@@ -37,7 +37,7 @@ export default function TextField(props: {
     hint?: string;
     quietLabel?: boolean;
     glass?: boolean;
-    type?: 'text' | 'password';
+    type?: 'text' | 'password' | 'email';
     icon?: IconName;
     error?: string;
     value: string;
@@ -72,7 +72,7 @@ export default function TextField(props: {
                     id: props.id,
                     class: FIELD_INPUT,
                     ref: props.ref,
-                    type: () => secret && !shown() ? 'password' : 'text',
+                    type: () => secret && !shown() ? 'password' : (props.type ?? 'text'),
                     name: props.name,
                     autocomplete: props.autocomplete,
                     spellcheck: 'false',

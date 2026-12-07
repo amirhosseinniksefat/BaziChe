@@ -15,7 +15,13 @@ import { scopeFor } from '../../../../../backend/src/contract.ts';
 export interface PaidSearch
 {
     stake: string;
-    signature: string;
+
+    /**
+     * The wallet's signature over the stake. Coins need none: the stake travels as a number of
+     * Coins, and the server locks the entry when the table fills, so the field is absent for a
+     * coin search and only the old wallet path ever fills it.
+     */
+    signature?: string;
 }
 
 export interface LobbyApi

@@ -61,6 +61,10 @@ export const vault: Pick<Dictionary, keyof typeof reference> = {
     'fair.chain.taken': 'Kasa bu imzaları bahisleri kilitlerken kontrol etti. Oyuncular bahislerini kendileri geri aldı, bu yüzden sırlar kasaya hiç sunulmadı.',
     'fair.chain.back': 'Bahisler iade edildi',
     'fair.chain.giving': 'Bahisler henüz iade edilmedi.',
+    'fair.coins.title': 'The coins',
+    'fair.coins.lead': 'Each player put in {entry} coins, and each winner takes {prize} coins.',
+    'fair.coins.back': 'The game ended with no winner, so every entry went back to its player.',
+    'fair.coins.paying': 'The prize has not landed yet.',
     'fair.limits.title': 'Bunun göstermedikleri',
     'fair.limits.dice': 'Sunucu tohumu son oyuncu imzaladığında öğrenir; yani bir oyunu kilitlemeyi yine de reddedebilir ve herkes kilidin başarısız olduğunu görür. Kilitlediği bir oyunda zarı değiştiremez. Ama her zarı atılmadan önce hesaplayabilir; yani bu sayfa hiçbir zarın değiştirilmediğini gösterir, kimsenin bir zarı önceden duymadığını değil.',
     'fair.limits.cards': 'Sunucu tohumu son oyuncu imzaladığında öğrenir; yani bir oyunu kilitlemeyi yine de reddedebilir ve herkes kilidin başarısız olduğunu görür. Kilitlediği bir oyunda kartı değiştiremez. Kartları o dağıttığı için, her krupiye gibi, oyun sürerken bütün kapalı kartları bilir. Ve bu oyunda dağıtılan her kart artık hesaplanabilir; kimsenin göstermediği eller de dahil.'

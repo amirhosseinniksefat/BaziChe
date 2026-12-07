@@ -20,6 +20,7 @@ import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useToasts } from '../../../shared/stores/toasts.store.ts';
 import { usePresence } from '../../social/stores/presence.store.ts';
 import { useVault } from '../../wallet/stores/vault.store.ts';
+import PaidTerms from './paid-terms.component.ts';
 import Avatar from '../../../shared/ui/avatar.ts';
 import Button from '../../../shared/ui/button.ts';
 import Input from '../../../shared/ui/input.ts';
@@ -115,6 +116,12 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const short = createMemo(() => staked() && coins() < Number(wager() ?? '0'));
         const shortLine = createMemo(() => locale.t('create.stake.short', { coins: locale.n(coins()) }));
         const barred = createMemo(() => paying() && !payable());
+        /** The reader has a configured vault but has not accepted the coin-table terms yet: the stakes stay locked until they do, so the row shows the terms instead of only the refusal. */
+        const needsTerms = createMemo(() =>
+        {
+            const vaultNow = vault();
+            return vaultNow !== null && vaultNow.may === 'paid-terms' && mode() === 'live';
+        });
         const barredLine = createMemo(() =>
         {
             const vaultNow = vault();
@@ -318,6 +325,10 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
                     Show({
                         get when() { return barred(); },
                         children: () => h('p', { class: 'text-ui-xs text-muted' }, () => barredLine())
+                    }),
+                    Show({
+                        get when() { return needsTerms(); },
+                        children: () => PaidTerms()
                     }),
                 )
             }),

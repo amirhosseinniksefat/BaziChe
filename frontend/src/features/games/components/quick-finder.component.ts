@@ -16,6 +16,7 @@ import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import type { OverlayProps } from '../../../shared/stores/overlay.store.ts';
 import { useToasts } from '../../../shared/stores/toasts.store.ts';
 import { useVault } from '../../wallet/stores/vault.store.ts';
+import PaidTerms from './paid-terms.component.ts';
 
 const BLINDS = ['low', 'mid', 'high'] as const;
 
@@ -70,7 +71,13 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
             const vaultNow = vault();
             return vaultNow !== null && vaultNow.may === 'yes' && mode() === 'live';
         });
-        const offering = createMemo(() => mode() === 'live' && (paying() || paidOff()));
+        /** The reader has a configured vault but has not accepted the coin-table terms yet: the stakes stay locked until they do, so the row shows with the terms instead of staying hidden. */
+        const needsTerms = createMemo(() =>
+        {
+            const vaultNow = vault();
+            return vaultNow !== null && vaultNow.may === 'paid-terms' && mode() === 'live';
+        });
+        const offering = createMemo(() => mode() === 'live' && (paying() || paidOff() || needsTerms()));
         const ladder = createMemo(() => vault()?.ladder ?? (paidOff() ? [...STAKE_LADDER] : []));
         const staking = createMemo(() =>
         {
@@ -225,6 +232,10 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                                 ];
                             },
                             onChange: (id) => setStake.set(id === FREE ? null : id)
+                        }),
+                        Show({
+                            get when() { return needsTerms(); },
+                            children: () => PaidTerms()
                         }),
                         Show({
                             get when() { return wagering(); },

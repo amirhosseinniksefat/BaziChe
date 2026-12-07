@@ -130,6 +130,18 @@ export function loadServerConfig()
             adminUserId: optional('ADMIN_USER_ID'),
 
             /**
+             * Sending the activation code to a real email: the SMTP account that sends it.
+             * SMTP_HOST and SMTP_PORT fall back to Gmail's when left empty; SMTP_USER is the
+             * Gmail address that sends, SMTP_PASS its app password (2-Step Verification on,
+             * then an app password for Mail). Written empty, the test sender stays in place
+             * and the code is written to the server log instead.
+             */
+            smtpHost: optional('SMTP_HOST'),
+            smtpPort: optional('SMTP_PORT'),
+            smtpUser: optional('SMTP_USER'),
+            smtpPass: optional('SMTP_PASS', { secret: true }),
+
+            /**
              * Coins bought with money, one block per store: a store is offered only with its
              * values written, and empty means that store is off.
              *

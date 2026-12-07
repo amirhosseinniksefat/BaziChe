@@ -3,8 +3,6 @@ import { createStore, type Getter } from 'azerothjs';
 import { client, type Account } from '../../../shared/api/api.ts';
 
 import type { Person } from '../../../shared/data/person.ts';
-import { browserAddress, heldBrowserKey } from '../../wallet/lib/browser-wallet.ts';
-import { shortAddress } from '../../wallet/lib/wallet.ts';
 import { useSession } from './session.store.ts';
 
 /**
@@ -22,11 +20,9 @@ export function personFor(account: Account | null): Person | null
         return null;
     }
 
-    // A wallet account is named after its address until somebody chooses something; the server
-    // sets that at creation, and this is only the fallback for one that has not.
-    const displayName = account.displayName === '' && account.address !== undefined
-        ? shortAddress(account.address)
-        : account.displayName;
+    // A password account has no wallet address to fall back on: an account with no display
+    // name yet is named after its handle.
+    const displayName = account.displayName === '' ? account.handle : account.displayName;
 
     return {
         id: account.handle,
@@ -44,10 +40,6 @@ export function personFor(account: Account | null): Person | null
 export interface AccountApi
 {
     user: Getter<Person | null>;
-    address: Getter<string | null>;
-
-    /** Signed in with the wallet this browser holds the key to (`lib/browser-wallet.ts`), so the key can be exported here. */
-    inBrowser: Getter<boolean>;
 
     /**
      * Writes the display name and the bio, and adopts what the server answers with.
@@ -66,8 +58,6 @@ export interface AccountApi
      * request that half-succeeds, with nothing on the screen able to say which half.
      */
     claimHandle(handle: string): Promise<void>;
-
-    adoptWallet(account: Account): Person | null;
 }
 
 export const useAccount = createStore((): AccountApi =>
@@ -76,20 +66,6 @@ export const useAccount = createStore((): AccountApi =>
 
     return {
         user: () => personFor(session.account()),
-        address: () => session.account()?.address ?? null,
-        inBrowser: () =>
-        {
-            const held = heldBrowserKey();
-            const signedIn = session.account()?.address;
-
-            return held !== null && signedIn !== undefined && browserAddress(held) === signedIn.toLowerCase();
-        },
-
-        adoptWallet(account)
-        {
-            session.establish(account);
-            return personFor(account);
-        },
 
         async setProfile(input)
         {

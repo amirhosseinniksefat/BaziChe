@@ -32,12 +32,11 @@ export const escrowVerdict = (here: EscrowState, there: GameStatus) => (here ===
 export type Sold = 'unsold' | 'sold' | 'refunded' | 'other';
 
 /** The orders no worker is moving: one paid or refunded here, or one that expired or failed past its lapse. */
-export type OrderAfter = Extract<OrderState, 'paid' | 'refunded' | 'expired' | 'failed'>;
+export type OrderAfter = Extract<OrderState, 'paid' | 'refunded' | 'failed'>;
 
 const ORDER: Record<OrderAfter, Record<Sold, Verdict>> = {
     paid: { unsold: 'person', sold: 'agree', refunded: 'put-right', other: 'person' },
     refunded: { unsold: 'person', sold: 'person', refunded: 'agree', other: 'person' },
-    expired: { unsold: 'agree', sold: 'put-right', refunded: 'put-right', other: 'person' },
     failed: { unsold: 'agree', sold: 'put-right', refunded: 'put-right', other: 'person' }
 };
 

@@ -12,7 +12,7 @@ import type { DonationPaying, DonationPlayers, DonationView, Donations, Donation
 import { audited, AUDIT_PAGE, nothing, RECENT, type AuditAsk, type Finding } from '../reconcile/reconcile.contract.ts';
 import { donationVerdict, type DonationAfter, type Given } from '../reconcile/index.ts';
 import { wireCall } from '../vault/index.ts';
-import { eligibilityOf, WEI_PER_NURA, type Eligibility, type Standing } from '../vault/vault.contract.ts';
+import { eligibilityOf, WEI_PER_NURA, type Eligibility, type VaultStanding } from '../vault/vault.contract.ts';
 import { LEAST_NURA, MOST_NURA, PRESETS_NURA, type DonateMay, type DonationState } from './donations.policy.ts';
 import { DONATE_REFUSALS, type DonateRefusal } from './donations.refusals.ts';
 import { isSystem } from '../system/system.contract.ts';
@@ -185,7 +185,7 @@ const refusalOf = (error: string, amount: string, held: bigint) =>
 export function createDonationService(
     db: DataSource,
     tips: TipsChain,
-    standingOf: (me: string) => Promise<Standing>,
+    standingOf: (me: string) => Promise<VaultStanding>,
     mayWatch: (tableId: string, userIds: readonly string[]) => Promise<string[]>,
     hooks: DonationHooks
 )

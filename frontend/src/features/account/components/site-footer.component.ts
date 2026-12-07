@@ -1,6 +1,6 @@
 import { createMemo, h, For, componentScope } from 'azerothjs';
 
-import { NURA_CHAIN, NURA_PURCHASE_URL } from '../../wallet/data/chain.ts';
+import { NURA_CHAIN } from '../../wallet/data/chain.ts';
 import { GAMES } from '../../../shared/data/games.ts';
 import type { MessageKey } from '../../../locales/en.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -46,7 +46,6 @@ const COLUMNS: { title: MessageKey; links: FooterLink[] }[] = [
         title: 'footer.chain',
         links: [
             { key: 'footer.chainSite', href: NURA_CHAIN.site },
-            { key: 'footer.ashbringer', href: NURA_PURCHASE_URL },
             { key: 'footer.explorer', href: NURA_CHAIN.explorerUrls[0] },
             { key: 'footer.chainCode', href: 'https://github.com/NuraChain' }
         ]

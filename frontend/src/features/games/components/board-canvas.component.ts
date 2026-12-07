@@ -142,7 +142,7 @@ export default function BoardCanvas(props: {
 
         return h('div',
             {
-                class: 'board-plate [direction:ltr] relative isolate @container inline-full block-full bg-[url(\'/board/ludo-board.svg\')] bg-[length:100%_100%] bg-no-repeat overflow-hidden',
+                class: 'board-plate [direction:ltr] relative isolate @container inline-full block-full bg-[url(/board/ludo-board.svg)] bg-[length:100%_100%] bg-no-repeat overflow-hidden',
                 role: 'group',
                 'aria-label': () => locale.t('match.board'),
                 style: () => `--rim:${ (MARGIN * 100).toFixed(4) }cqi; --cell:${ (CELL * 100).toFixed(4) }cqi; border-radius:${ (FRAME_ROUND * 100).toFixed(3) }%`

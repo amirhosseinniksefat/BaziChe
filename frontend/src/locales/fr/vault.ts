@@ -63,6 +63,10 @@ export const vault: Pick<Dictionary, keyof typeof reference> = {
     'fair.chain.taken': 'Le coffre a vérifié ces signatures en bloquant les mises. Les joueurs ont récupéré leurs mises eux-mêmes : les secrets ne lui ont donc jamais été soumis.',
     'fair.chain.back': 'Les mises rendues',
     'fair.chain.giving': 'Les mises n’ont pas encore été rendues.',
+    'fair.coins.title': 'The coins',
+    'fair.coins.lead': 'Each player put in {entry} coins, and each winner takes {prize} coins.',
+    'fair.coins.back': 'The game ended with no winner, so every entry went back to its player.',
+    'fair.coins.paying': 'The prize has not landed yet.',
     'fair.limits.title': 'Ce que ceci ne montre pas',
     'fair.limits.dice': 'Le serveur connaît la graine dès que le dernier joueur signe : il pourrait donc encore refuser de bloquer une partie, et tout le monde verrait le blocage échouer ; il ne peut pas changer un lancer dans une partie qu’il a bloquée. Il peut aussi calculer chaque lancer avant qu’il soit joué : ceci montre donc qu’aucun lancer n’a été modifié, pas que personne n’en a eu vent à l’avance.',
     'fair.limits.cards': 'Le serveur connaît la graine dès que le dernier joueur signe : il pourrait donc encore refuser de bloquer une partie, et tout le monde verrait le blocage échouer ; il ne peut pas changer une carte dans une partie qu’il a bloquée. C’est lui qui distribue : il connaît donc chaque carte cachée pendant la partie, comme n’importe quel donneur. Et chaque carte distribuée dans cette partie peut désormais être recalculée, y compris les mains que personne n’a montrées.'

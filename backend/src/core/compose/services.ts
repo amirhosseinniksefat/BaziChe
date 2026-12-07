@@ -4,7 +4,7 @@ import type { DataSource } from 'typeorm';
 import { may, ownersOf, shownOwnersOf, type Ability, type AbleTo, type GrantedRole } from '../../api/admin/admin.contract.ts';
 import { createNoticeService, createPeopleService } from '../../api/admin/index.ts';
 import { isAdminAddress } from '../../api/auth/auth.contract.ts';
-import { createIdentityService, noopMail, noopSms, resendMail, smtpMail } from '../../api/auth/index.ts';
+import { createIdentityService, katabumpMail, noopMail, noopSms, resendMail, smtpMail } from '../../api/auth/index.ts';
 import type { CoinService } from '../../api/coins/index.ts';
 import { createCallService } from '../../api/calls/index.ts';
 import { createChatService, createFranking } from '../../api/chat/index.ts';
@@ -73,27 +73,30 @@ export function createServices(db: DataSource, config: ServerConfig, deps: { coi
     });
 
     /**
-     * Sending the activation code to a real email. Resend's HTTPS API is tried first:
-     * Railway blocks outbound SMTP outright (ports 25/465/587 all time out from its
-     * network), so plain SMTP cannot send from there. Written empty, the SMTP account
-     * below is tried; written empty too, the test sender stays in place and the code is
-     * written to the server log instead — a real player receives nothing until a sender
-     * is written. Without a verified domain in Resend, the sender must be
-     * `onboarding@resend.dev` and the recipient must be the Resend account's own email.
+     * Sending the activation code to a real email. The KataBump relay is tried first:
+     * a tiny API on a KataBump server that sends the code through Gmail SMTP — Railway
+     * blocks outbound SMTP outright, but the relay's network allows it. The relay URL
+     * and its shared secret are written below; written empty, Resend's HTTPS API below
+     * is tried; written empty too, the SMTP account below is tried; written empty too,
+     * the test sender stays in place and the code is written to the server log instead.
+     * The free KataBump server needs a manual renewal every 4 days — if it lapses,
+     * sends fail until it is renewed (the log shows `[mail:katabump]`).
      */
-    const mail = config.resendApiKey !== ''
-        ? resendMail({
-            apiKey: config.resendApiKey,
-            from: config.resendFrom !== '' ? config.resendFrom : 'onboarding@resend.dev'
-        })
-        : config.smtpUser !== '' && config.smtpPass !== ''
-            ? smtpMail({
-                host: config.smtpHost !== '' ? config.smtpHost : 'smtp.gmail.com',
-                port: config.smtpPort !== '' ? Number.parseInt(config.smtpPort, 10) || 587 : 587,
-                user: config.smtpUser,
-                pass: config.smtpPass
+    const mail = config.katabumpUrl !== '' && config.katabumpKey !== ''
+        ? katabumpMail({ url: config.katabumpUrl, key: config.katabumpKey })
+        : config.resendApiKey !== ''
+            ? resendMail({
+                apiKey: config.resendApiKey,
+                from: config.resendFrom !== '' ? config.resendFrom : 'onboarding@resend.dev'
             })
-            : noopMail;
+            : config.smtpUser !== '' && config.smtpPass !== ''
+                ? smtpMail({
+                    host: config.smtpHost !== '' ? config.smtpHost : 'smtp.gmail.com',
+                    port: config.smtpPort !== '' ? Number.parseInt(config.smtpPort, 10) || 587 : 587,
+                    user: config.smtpUser,
+                    pass: config.smtpPass
+                })
+                : noopMail;
 
     const identity = createIdentityService(db, {
         origin: config.origin,

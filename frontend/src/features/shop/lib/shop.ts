@@ -9,10 +9,7 @@ import { whyFailed } from '../../../shared/lib/failure.ts';
 
 /** One colour for an order's state wherever it is drawn: to whoever paid and to the staff. */
 export const ORDER_TONES: Record<OrderState, Tone> = {
-    quoted: 'neutral',
-    sent: 'accent',
     paid: 'live',
-    expired: 'neutral',
     failed: 'danger',
     refunded: 'neutral'
 };
@@ -37,6 +34,14 @@ export function kindsFor(filter: ShopFilter): readonly ShopKind[]
 
     return SHOP_KINDS.filter((kind) => wanted.includes(kind));
 }
+
+/** The kind an item id names (`dice` in `dice.glow`), or null for a bundle, which belongs to no one kind. */
+export const kindOfItem = (id: string): ShopKind | null =>
+{
+    const [kind] = id.split('.');
+
+    return (SHOP_KINDS as readonly string[]).includes(kind) ? kind as ShopKind : null;
+};
 
 export const GAME_LOOKS = 4;
 
@@ -91,10 +96,11 @@ export function itemName(id: string, locale: Pick<LocaleApi, 't' | 'text'>)
 
 export interface Price
 {
-    price: bigint;
+    /** What it costs, in whole Coins. */
+    price: number;
 
     /** What it cost before a sale that is running, and when the sale ends. */
-    was?: bigint;
+    was?: number;
     until?: string;
 }
 
@@ -114,8 +120,8 @@ export function priceOf(state: ShopState | null, id: string): Price | null
     }
 
     return item.sale === undefined
-        ? { price: BigInt(item.price) }
-        : { price: BigInt(item.sale.price), was: BigInt(item.price), until: item.sale.until };
+        ? { price: Number(item.price) }
+        : { price: Number(item.sale.price), was: Number(item.price), until: item.sale.until };
 }
 
 /** What a bundle saves on its looks bought one by one, as a share. */
@@ -129,35 +135,19 @@ export function bundleSaving(state: ShopState | null, id: string)
         return 0;
     }
 
-    const whole = bundle.looks.reduce((sum, look) => sum + (priceOf(state, look)?.price ?? 0n), 0n);
+    const whole = bundle.looks.reduce((sum, look) => sum + (priceOf(state, look)?.price ?? 0), 0);
 
-    return whole === 0n || asked.price >= whole ? 0 : Number(whole - asked.price) / Number(whole);
+    return whole === 0 || asked.price >= whole ? 0 : (whole - asked.price) / whole;
 }
 
 export const looksOf = (kind: ShopKind) => LOOKS.filter((look) => look.kind === kind);
 
-const FAILURE: Readonly<Record<string, MessageKey>> = {
-    QuoteExpired: 'shop.failure.expired',
-    QuoteTooLong: 'shop.failure.expired',
-    EnforcedPause: 'shop.failure.paused',
-    InsufficientFunds: 'shop.failure.funds',
-    InsufficientBalance: 'shop.failure.funds'
-};
-
-/** What a payment the chain refused is said as: the contract's word when it has a sentence of its own. */
-export const failureOf = (word: string | undefined): MessageKey => (word === undefined ? undefined : FAILURE[word]) ?? 'shop.failure.other';
-
-/** What a refused request is said as: the shop's own word, NuraChain out of reach, what went wrong on the way, or `otherwise`. */
+/** What a refused request is said as: the shop's own word, what went wrong on the way, or `otherwise`. */
 export function whyShop(error: unknown, otherwise: MessageKey = 'common.actionFailed'): MessageKey
 {
     if (!(error instanceof ApiError))
     {
         return whyFailed(error, otherwise);
-    }
-
-    if (error.code === 'chain-unreachable')
-    {
-        return 'shop.unreached';
     }
 
     return isShopRefusal(error.code) ? `shop.refused.${ error.code }` : whyFailed(error, otherwise);

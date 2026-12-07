@@ -5,6 +5,7 @@ import Page from '../../../shared/ui/page.ts';
 import PageHeader from '../../../shared/ui/page-header.ts';
 import Rail from '../../../shared/ui/rail.ts';
 import LookCard from '../components/look-card.component.ts';
+import Button from '../../../shared/ui/button.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
 import ErrorState from '../../../shared/ui/error-state.ts';
 import FilterBar from '../../../shared/ui/filter-bar.ts';
@@ -13,10 +14,12 @@ import Skeleton from '../../../shared/ui/skeleton.ts';
 import { GAMES, type GameId } from '../../../shared/data/games.ts';
 import { gameIcon } from '../../games/components/art.ts';
 import { openLook } from '../lib/look-sheet.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { useAddress } from '../../../shared/lib/page-param.ts';
-import { SHOP_FILTERS, collectionName, isShopFilter, kindsFor, looksOf } from '../lib/shop.ts';
+import { SHOP_FILTERS, collectionName, isShopFilter, kindOfItem, kindsFor, looksOf } from '../lib/shop.ts';
 import '../../../locales/shop-catalogue.ts';
+import { priceText } from '../../coins/lib/coins.ts';
+import { useCoins } from '../../coins/stores/coins.store.ts';
+import { useAccount } from '../../account/stores/account.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useShop } from '../stores/shop.store.ts';
 
@@ -26,6 +29,8 @@ export default function ShopPage()
     {
         const locale = useLocale();
         const shop = useShop();
+        const coins = useCoins();
+        const account = useAccount();
         const address = useAddress();
 
         useHead({ title: () => locale.t('shop.title') });
@@ -50,15 +55,43 @@ export default function ShopPage()
         const onSale = createMemo(() =>
         {
             const heldNow = held();
-            return heldNow === null
-                ? []
-                : heldNow.items.filter((item) => item.sale !== undefined).map((item) => item.id);
+            if (heldNow === null)
+            {
+                return [];
+            }
+            // A sale section follows the filter: tapping Mench shows only Mench looks on sale,
+            // not every game's. Bundles belong to no one kind, so a filter hides them here.
+            const kindsNow = kinds();
+            const all = filter() === 'all';
+            return heldNow.items
+                .filter((item) =>
+                {
+                    if (item.sale === undefined)
+                    {
+                        return false;
+                    }
+
+                    if (all)
+                    {
+                        return true;
+                    }
+
+                    const kind = kindOfItem(item.id);
+
+                    return kind !== null && kindsNow.includes(kind);
+                })
+                .map((item) => item.id);
         });
         const selling = createMemo(() => onSale().length > 0);
-        const wallet = createMemo(() => shop.balance());
-        const counted = createMemo(() => wallet() !== null);
-        const inWallet = createMemo(() => locale.n(nuraOf(wallet()?.wallet ?? '0'), { maximumFractionDigits: 4 }));
-        const unreachedLead = createMemo(() => shop.unreached() ? locale.t('shop.unreached') : undefined);
+        const showBundles = createMemo(() => filter() === 'all');
+        const balance = createMemo(() => coins.balance());
+        const heldCoins = createMemo(() => balance()?.coins ?? 0);
+        const handle = createMemo(() => account.user()?.handle ?? '');
+        const packs = createMemo(() => coins.offer()?.packs ?? []);
+        const buyingCoins = createMemo(() => coins.buying());
+        const busyBuyingCoins = createMemo(() => buyingCoins() !== null && buyingCoins()!.step !== 'done' && buyingCoins()!.step !== 'failed');
+        const storeOpen = createMemo(() => coins.storeOpen());
+        const packsOff = createMemo(() => coins.offer() !== null && !storeOpen());
         const filters = createMemo(() => SHOP_FILTERS.map((id) => ({
             id,
             label: id === 'all' ? locale.t('shop.for.all') : id === 'profile' ? locale.t('shop.for.profile') : locale.t(GAMES.find((game) => game.id === id)?.nameKey ?? 'shop.for.all'),
@@ -94,19 +127,24 @@ export default function ShopPage()
         onMount(() => {
             const asked = address.text('item');
 
-            shop.want('balance');
-
             if (asked !== '')
             {
                 void see(asked);
             }
 
-            return shop.listen();
+            const stopShop = shop.listen();
+            const stopCoins = coins.listen();
+
+            return () =>
+            {
+                stopShop();
+                stopCoins();
+            };
         });
 
         return Page({
             get label() { return locale.t('shop.title'); },
-            onRefresh: () => void shop.refresh(),
+            onRefresh: () => void Promise.all([shop.refresh(), coins.refresh()]),
             children: () => [
                 PageHeader({
                     get title() { return locale.t('shop.title'); },
@@ -124,20 +162,17 @@ export default function ShopPage()
                     get actions()
                     {
                         return h('div', { class: 'flex flex-wrap items-center gap-2' },
-                            Show({
-                                get when() { return counted(); },
-                                children: () => h('span',
-                                    {
-                                        class: 'flex items-baseline gap-1.5 rounded-full border border-line bg-field px-3 py-1.5 text-ui-sm text-muted',
-                                        'data-shop-wallet': true
-                                    },
-                                    h('span', {}, () => locale.t('shop.inWallet')),
-                                    h('span', { class: 'font-semibold text-text' },
-                                        h('span', { class: 'tally' }, () => inWallet()),
-                                        ' ', () => locale.plural('wallet.unit', nuraOf(wallet()?.wallet ?? '0'))
-                                    )
+                            h('span',
+                                {
+                                    class: 'flex items-baseline gap-1.5 rounded-full border border-line bg-field px-3 py-1.5 text-ui-sm text-muted',
+                                    'data-shop-wallet': true
+                                },
+                                h('span', {}, () => locale.t('shop.inWallet')),
+                                h('span', { class: 'font-semibold text-text' },
+                                    h('span', { class: 'tally' }, () => locale.n(heldCoins())),
+                                    ' ', () => locale.plural('wallet.unit', heldCoins())
                                 )
-                            }),
+                            )
                         );
                     }
                 }),
@@ -145,8 +180,6 @@ export default function ShopPage()
                     get when() { return awaited(); },
                     children: () => h('div', { class: 'flex gap-2.5 overflow-hidden', 'data-reading': true },
                         h('span', { class: 'sr-only' }, () => locale.t('common.loading')),
-                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
-                        Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
                         Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' }),
                         Skeleton({ get lines() { return 4; }, class: 'w-36 shrink-0 rounded-panel border border-line bg-field p-4 @xl:w-44' })
                     )
@@ -156,13 +189,61 @@ export default function ShopPage()
                     children: () => ErrorState({
                         get error() { return shop.error(); },
                         get title() { return locale.t('shop.failed'); },
-                        get lead() { return unreachedLead(); },
                         onRetry: () => void shop.refresh()
                     })
                 }),
                 Show({
                     get when() { return listed(); },
                     children: () => h('div', { class: 'flex flex-col gap-6' },
+                        h('section', { 'aria-labelledby': 'shop-packs' },
+                            SectionHeading({
+                                id: 'shop-packs',
+                                get title() { return locale.t('shop.section.packs'); }
+                            }),
+                            Show({
+                                get when() { return handle() !== ''; },
+                                children: () => h('p', { class: 'mb-3 text-ui-sm text-muted' },
+                                    () => locale.t('shop.buyingFor', { handle: handle() })
+                                )
+                            }),
+                            Show({
+                                get when() { return packsOff(); },
+                                children: () => h('p', { class: 'mb-3 rounded-tile border border-line bg-sunk p-3 text-ui-sm text-muted' },
+                                    () => locale.t('shop.packsNote')
+                                )
+                            }),
+                            h('div', { class: 'grid grid-cols-2 gap-3 @xl:grid-cols-4' },
+                                For({
+                                    get each() { return packs(); },
+                                    key: (pack) => pack.sku,
+                                    children: (pack) => h('div',
+                                        {
+                                            class: 'flex min-w-0 flex-col gap-2 rounded-panel border border-line bg-field p-4',
+                                            'data-pack': () => pack().sku
+                                        },
+                                        h('p', { class: 'text-ui-xl font-bold text-text' },
+                                            h('span', { class: 'tally' }, () => locale.n(pack().total)),
+                                            ' ', () => locale.plural('wallet.unit', pack().total)
+                                        ),
+                                        h('p', { class: 'text-ui-sm font-semibold text-live' },
+                                            () => locale.t('coins.bonus', { amount: locale.n(pack().bonus) })
+                                        ),
+                                        h('p', { class: 'text-ui-sm text-muted' },
+                                            () => priceText(pack().price, locale)
+                                        ),
+                                        Button({
+                                            variant: 'primary',
+                                            size: 'md',
+                                            block: true,
+                                            get disabled() { return !storeOpen() || busyBuyingCoins(); },
+                                            get loading() { return buyingCoins()?.sku === pack().sku && busyBuyingCoins(); },
+                                            onClick: () => void coins.buyPack(pack().sku),
+                                            children: () => locale.t('coins.title')
+                                        })
+                                    )
+                                })
+                            )
+                        ),
                         h('section',
                             {
                                 class: 'hero-surface overflow-hidden rounded-hero',
@@ -221,13 +302,16 @@ export default function ShopPage()
                                 lookRow(() => locale.t('shop.section.sale'), onSale)
                             )
                         }),
-                        h('section', { 'aria-labelledby': 'shop-bundles' },
-                            SectionHeading({
-                                id: 'shop-bundles',
-                                get title() { return locale.t('shop.section.bundles'); }
-                            }),
-                            lookRow(() => locale.t('shop.section.bundles'), () => BUNDLES.map((bundle) => bundle.id))
-                        ),
+                        Show({
+                            get when() { return showBundles(); },
+                            children: () => h('section', { 'aria-labelledby': 'shop-bundles' },
+                                SectionHeading({
+                                    id: 'shop-bundles',
+                                    get title() { return locale.t('shop.section.bundles'); }
+                                }),
+                                lookRow(() => locale.t('shop.section.bundles'), () => BUNDLES.map((bundle) => bundle.id))
+                            )
+                        }),
                         For({
                             get each() { return kinds(); },
                             key: (kind) => kind,

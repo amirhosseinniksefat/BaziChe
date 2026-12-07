@@ -130,6 +130,16 @@ export function loadServerConfig()
             adminUserId: optional('ADMIN_USER_ID'),
 
             /**
+             * Sending the activation code through the KataBump relay: a tiny API on a
+             * KataBump server that sends the code through Gmail SMTP. KATABUMP_MAIL_URL
+             * is the relay's public URL (no trailing slash needed) and KATABUMP_MAIL_KEY
+             * the shared secret it checks — it must match RELAY_KEY in the relay's
+             * app.py. Written empty, Resend below is tried instead.
+             */
+            katabumpUrl: optional('KATABUMP_MAIL_URL'),
+            katabumpKey: optional('KATABUMP_MAIL_KEY', { secret: true }),
+
+            /**
              * Sending the activation code over HTTPS instead of SMTP: Resend's API key.
              * Railway blocks outbound SMTP outright, so this is the sender that works
              * there; the free tier allows 3,000 emails a month and 100 a day, no card.

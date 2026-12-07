@@ -8,6 +8,7 @@
 // Needs locale key `common.more` ("More options" / "گزینه‌های بیشتر").
 
 import { h, For, Show, createSignal, onCleanup, componentScope } from 'azerothjs';
+import { useLocale } from '../i18n/locale.store.ts';
 
 import Icon from '../icons/icon.component.ts';
 import type { IconName } from '../icons/registry.ts';

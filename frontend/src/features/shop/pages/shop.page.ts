@@ -10,10 +10,8 @@ import ErrorState from '../../../shared/ui/error-state.ts';
 import FilterBar from '../../../shared/ui/filter-bar.ts';
 import SectionHeading from '../../../shared/ui/section-heading.ts';
 import Skeleton from '../../../shared/ui/skeleton.ts';
-import { NURA_PURCHASE_URL } from '../../wallet/data/chain.ts';
 import { GAMES, type GameId } from '../../../shared/data/games.ts';
 import { gameIcon } from '../../games/components/art.ts';
-import Icon from '../../../shared/icons/icon.component.ts';
 import { openLook } from '../lib/look-sheet.ts';
 import { nuraOf } from '../../wallet/lib/nura.ts';
 import { useAddress } from '../../../shared/lib/page-param.ts';
@@ -140,16 +138,6 @@ export default function ShopPage()
                                     )
                                 )
                             }),
-                            h('a',
-                                {
-                                    target: '_blank',
-                                    rel: 'noreferrer noopener',
-                                    class: 'flex min-h-10 items-center gap-1 rounded-control px-3 text-ui-sm font-semibold text-accent hover:bg-raised coarse:min-h-11',
-                                    href: () => NURA_PURCHASE_URL
-                                },
-                                () => locale.t('shop.getNura'),
-                                Icon({ name: 'forward', get size() { return 14; }, class: 'icon-flip' })
-                            )
                         );
                     }
                 }),

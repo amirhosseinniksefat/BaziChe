@@ -16,7 +16,7 @@ import { voidedOf } from '../matches/index.ts';
 import { audited, AUDIT_PAGE, nothing, RECENT, type AuditAsk, type Finding, type Words } from '../reconcile/reconcile.contract.ts';
 import { claimVerdict, marketVerdict, positionVerdict, type Given, type MarketAfter, type PositionAfter } from '../reconcile/index.ts';
 import { wireCall } from '../vault/index.ts';
-import { eligibilityOf, WEI_PER_NURA, weiOf, type Eligibility, type Standing } from '../vault/vault.contract.ts';
+import { eligibilityOf, WEI_PER_NURA, weiOf, type Eligibility, type VaultStanding } from '../vault/vault.contract.ts';
 import { hasSystemSeat } from '../system/system.contract.ts';
 import { choicesOf, verdictOf } from './markets.outcomes.ts';
 import {
@@ -454,7 +454,7 @@ export function createMarketService(
     db: DataSource,
     chain: MarketsChain,
     engines: readonly Engine[],
-    standingOf: (me: string) => Promise<Standing>,
+    standingOf: (me: string) => Promise<VaultStanding>,
     mayWatch: (tableId: string, userIds: readonly string[]) => Promise<string[]>,
     hooks: MarketHooks
 )
@@ -475,7 +475,7 @@ export function createMarketService(
 
     const disclosed = (me: string) => db.getRepository(MarketDisclosure).existsBy({ userId: me });
 
-    const mayOf = (standing: Standing, accepted: boolean): MarketMay =>
+    const mayOf = (standing: VaultStanding, accepted: boolean): MarketMay =>
     {
         const paid = eligibilityOf(standing);
 

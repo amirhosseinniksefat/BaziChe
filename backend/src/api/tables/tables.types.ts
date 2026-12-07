@@ -1,6 +1,6 @@
 import type { Infer } from '@azerothjs/schema';
 import { tablePrivacy, tableLinkAudience, tableStatus, tableMoney, tableSeat, tableSummary, partyView, partyInvite, partyState } from './tables.schema.ts';
-import type { StakeTerms } from '../vault/vault.contract.ts';
+import type { StakeQuote } from '../vault/vault.contract.ts';
 import type { QuickAsk } from './tables.quick.ts';
 import type { VoiceScope } from './tables.voices.ts';
 
@@ -30,9 +30,9 @@ export type PartyState = Infer<typeof partyState>;
  */
 export interface TablePort
 {
-    quick(me: string, input: QuickAsk & { game: string; voice: VoiceScope; stake?: string; signature?: string }): Promise<TableSummary>;
+    quick(me: string, input: QuickAsk & { game: string; voice: VoiceScope; stake?: string }): Promise<TableSummary>;
 
-    quickStake(me: string, game: string, stake: string): Promise<StakeTerms>;
+    quickStake(me: string, game: string, stake: string): Promise<StakeQuote>;
 
     /** The tables this account is sitting at. */
     mine(me: string): Promise<TableSummary[]>;
@@ -74,9 +74,9 @@ export interface TablePort
     claim(me: string, tableId: string, token?: string): Promise<{ table: TableSummary; seat: number | null }>;
 
     leave(me: string, tableId: string, forfeit: boolean): Promise<void>;
-    setReady(me: string, tableId: string, ready: boolean, signature?: string): Promise<TableSummary>;
+    setReady(me: string, tableId: string, ready: boolean): Promise<TableSummary>;
 
-    stake(me: string, tableId: string): Promise<StakeTerms>;
+    stake(me: string, tableId: string): Promise<StakeQuote>;
     invite(me: string, tableId: string, handle: string): Promise<TableSummary>;
     remove(me: string, tableId: string, handle: string): Promise<TableSummary>;
     close(me: string, tableId: string): Promise<void>;

@@ -131,7 +131,7 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
         {
             summary.money = {
                 state: row.money.state,
-                feeBps: row.money.feeBps,
+                ...(row.money.feeBps === null ? {} : { feeBps: row.money.feeBps }),
                 ...(row.money.openTx === null ? {} : { openTx: row.money.openTx }),
                 ...(row.money.closeTx === null ? {} : { closeTx: row.money.closeTx }),
                 ...(row.money.winners === null ? {} : { winners: seatsOfMask(row.money.winners) }),
@@ -152,13 +152,24 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
 
                 throw error;
             };
-            const nonce = await stakes.signedSearch(me, input).catch(refused);
+
+            // A paid quick game is checked before the search: live only, on the ladder, and
+            // an account that may play for coins. The lock itself waits until the table fills.
+            if (input.stake !== undefined)
+            {
+                if ((input.mode ?? 'live') !== 'live')
+                {
+                    throw tableRefusal('paid-pace', 'Only a live table can be played for coins.');
+                }
+
+                await stakes.prepareSearch(me, input.game, input.stake).catch(refused);
+            }
+
             const found = await table.quick(
                 me,
                 input,
                 here,
-                (tx) => match.playingAt(tx, me),
-                nonce === null ? undefined : (tx, tableId) => stakes.attach(tx, nonce, tableId)
+                (tx) => match.playingAt(tx, me)
             ).catch(refused);
             let after = await mustTable(me, found.id);
             const outcome = found.seated ? (after.is_host ? 'opened' : 'joined') : after.match_id === null ? 'already waiting' : 'already playing';
@@ -316,7 +327,7 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
 
         leave: (me, tableId, forfeit) => walkAway(me, tableId, forfeit),
 
-        async setReady(me, tableId, ready, signature)
+        async setReady(me, tableId, ready)
         {
             const seen = await mustTable(me, tableId);
 
@@ -326,7 +337,7 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
             }
             else if (ready)
             {
-                await stakes.consent(me, seen.id, signature);
+                await stakes.ready(me, seen.id);
                 await courtesy('stake lock', async () =>
                 {
                     await stakes.lockIfReady(seen.id);

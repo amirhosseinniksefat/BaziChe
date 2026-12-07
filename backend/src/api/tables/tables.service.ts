@@ -14,7 +14,6 @@ import { keyedQueue } from '../../core/lib/keyed-queue.ts';
 import { firstRow } from '../../core/lib/rows.ts';
 import { ConversationMember } from '../chat/index.ts';
 import { QuickTable } from './entities/quick-table.entity.ts';
-import { StakeConsent } from '../vault/index.ts';
 import { TableStake } from './entities/table-stake.entity.ts';
 import { TableRemoval } from './entities/table-removal.entity.ts';
 import { TableSeat } from './entities/table-seat.entity.ts';
@@ -74,7 +73,7 @@ export interface SeatRow
 export interface MoneyRow
 {
     state: EscrowState;
-    feeBps: number;
+    feeBps: number | null;
     openTx: string | null;
     closeTx: string | null;
     winners: number | null;
@@ -357,7 +356,7 @@ export const lockTable = async (tx: EntityManager, tableId: string) =>
     await tx.query('select pg_advisory_xact_lock(hashtext($1::uuid::text))', [tableId]);
 };
 
-export const stillLocking = () => tableRefusal('paid-locking', 'The stakes are being locked on NuraChain. Wait a moment.');
+export const stillLocking = () => tableRefusal('paid-locking', 'The stakes are being locked. Wait a moment.');
 
 export const gameOff = () => tableRefusal('game-off', 'That game is paused, so no game can start here for now.');
 
@@ -374,7 +373,7 @@ const NOT_LOCKING = `not exists (select 1 from escrows e where e.table_id = t.id
 
 /**
  * An open table nobody has played at for an hour: opened over an hour ago, no game running, none
- * ended within the hour, and no stake on its way to or from NuraChain. Read under the table's lock
+ * ended within the hour, and no stake on its way in or out. Read under the table's lock
  * as well as by the sweep that finds it, so a game that starts in between keeps the table.
  */
 const IDLE = `t.status = 'open'
@@ -398,8 +397,6 @@ export const standUp = async (tx: EntityManager, tableId: string, userId: string
     {
         return { left: false, closed: false };
     }
-
-    await tx.getRepository(StakeConsent).delete({ tableId, userId });
 
     await tx.createQueryBuilder()
         .delete()
@@ -1744,7 +1741,6 @@ export function createTableService(db: DataSource, social: SocialService)
                 if (held.voice === 'team' || voice === 'team')
                 {
                     await tx.getRepository(TableSeat).update({ tableId: held.id }, { ready: false });
-                    await tx.getRepository(StakeConsent).delete({ tableId: held.id });
                 }
             });
         },

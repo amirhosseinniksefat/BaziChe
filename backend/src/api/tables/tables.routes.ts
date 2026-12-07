@@ -6,7 +6,7 @@ import type { MatchPort } from '../matches/matches.contract.ts';
 import { watchableTables } from '../matches/matches.contract.ts';
 import { matchView } from '../matches/matches.contract.ts';
 import { personRef } from '../friends/friends.contract.ts';
-import { stakeTerms } from '../vault/vault.contract.ts';
+import { stakeQuote } from '../vault/vault.contract.ts';
 import {
     leaveInput,
     openQuery,
@@ -47,7 +47,7 @@ export function tablesRoutes(ports: { match: MatchPort; party: PartyPort; table:
 
             quick: routes.post('/quick', { input: tableQuickInput, output: tableSummary }, (context) => ports.table.quick(context.principal.userId, context.input)),
 
-            quickStake: routes.post('/quick/stake', { input: quickStakeInput, output: stakeTerms }, (context) => ports.table.quickStake(context.principal.userId, context.input.game, context.input.stake)),
+            quickStake: routes.post('/quick/stake', { input: quickStakeInput, output: stakeQuote }, (context) => ports.table.quickStake(context.principal.userId, context.input.game, context.input.stake)),
 
             linked: routes.get('/:id/invite/:token', { output: tableSummary }, async (context) =>
                 orNotFound(await ports.table.view(context.principal.userId, context.params.id, context.params.token), 'No table there.')),
@@ -87,9 +87,9 @@ export function tablesRoutes(ports: { match: MatchPort; party: PartyPort; table:
             }),
 
             ready: routes.post('/:id/ready', { input: readyInput, output: tableSummary },
-                (context) => ports.table.setReady(context.principal.userId, context.params.id, context.input.ready, context.input.signature)),
+                (context) => ports.table.setReady(context.principal.userId, context.params.id, context.input.ready)),
 
-            stake: routes.post('/:id/stake', { output: stakeTerms }, (context) => ports.table.stake(context.principal.userId, context.params.id)),
+            stake: routes.post('/:id/stake', { output: stakeQuote }, (context) => ports.table.stake(context.principal.userId, context.params.id)),
 
             /**
              * Tables with a game running on them, declared BEFORE `/:id` so the literal is not

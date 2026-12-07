@@ -43,7 +43,8 @@ export const tableStatus = enumOf(['open', 'ready', 'playing', 'closed']);
 
 export const tableMoney = object({
     state: enumOf(ESCROW_STATES),
-    feeBps: number(),
+    /** The chain fee this game was opened under — null for coin games, which pay no fee. */
+    feeBps: number().optional(),
     openTx: string().optional(),
     closeTx: string().optional(),
     winners: array(number()).optional(),
@@ -177,13 +178,12 @@ export const tableQuickInput = object({
     teams: boolean().optional(),
     clock: enumOf(CLOCKS).optional(),
     voice: voiceScope,
-    stake: string({ max: 40 }).optional(),
-    signature: string({ max: 4096 }).optional()
+    stake: string({ max: 40 }).optional()
 });
 
 export const quickStakeInput = object({ game: string({ max: 32 }), stake: string({ max: 40 }) });
 
-export const readyInput = object({ ready: boolean(), signature: string({ max: 4096 }).optional() });
+export const readyInput = object({ ready: boolean() });
 
 export const leaveInput = object({ forfeit: boolean() });
 

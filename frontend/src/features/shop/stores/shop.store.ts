@@ -1,9 +1,7 @@
 import { createResource, createSignal, createStore, untrack, type Getter } from 'azerothjs';
 
 import {
-    ApiError,
     client,
-    type ShopBalance,
     type ShopCollectionView,
     type ShopOrderView,
     type ShopState
@@ -12,53 +10,21 @@ import { bundleOf, bundlePriceFor, type ShopSlot } from '../../../../../backend/
 import { attempt } from '../../../shared/lib/attempt.ts';
 import { createGuesses } from '../../../shared/lib/guess.ts';
 import { newestRead } from '../../../shared/lib/newest-read.ts';
-import { runtime } from '../../../shared/lib/runtime.ts';
-import { failureOf, itemName, priceOf, whyShop, type Price } from '../lib/shop.ts';
-import { REFUSAL_OF, readyToSend, type SendRefusal } from '../../wallet/lib/wallet-call.ts';
+import { itemName, priceOf, whyShop, type Price } from '../lib/shop.ts';
 import type { MessageKey } from '../../../locales/en.ts';
 import { useAccount } from '../../account/stores/account.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useRealtime } from '../../../shared/api/realtime.store.ts';
 import { useToasts } from '../../../shared/stores/toasts.store.ts';
-import { useWallet } from '../../wallet/stores/wallet.store.ts';
 
-/** How often an order on its way is asked about while no ring has come. */
-export const SETTLE_MS = 3_000;
-
-/** How long past its quote's deadline an order is still waited for: the server's own lapse. */
-const LAPSE_MS = 5 * 60_000;
-
-const RECEIPT_WAIT_MS = 1_500;
-
-const RECEIPT_TRIES = 40;
-
-const SEND_COPY: Record<SendRefusal, MessageKey> = {
-    rejected: 'shop.wallet.rejected',
-    'wrong-chain': 'shop.wallet.wrongChain',
-    unavailable: 'vault.unavailable',
-    locked: 'vault.locked',
-    asking: 'vault.asking',
-    'no-wallet': 'vault.noWallet',
-    'wrong-account': 'vault.wrongAccount',
-    'wallet-failed': 'vault.walletFailed',
-    'no-funds': 'wallet.error.funds'
-};
-
-export type BuyStep = 'preparing' | 'wallet' | 'chain' | 'done' | 'failed';
+export type BuyStep = 'preparing' | 'done' | 'failed';
 
 export interface Buying
 {
     item: string;
     for: string | null;
     step: BuyStep;
-    order: ShopOrderView | null;
-    chainId: number | null;
-    from: string | null;
-    hash: string | null;
     said: MessageKey | null;
-
-    /** What it costs and what the wallet holds, in wei, when the wallet was short. */
-    short: { price: string; held: string | null } | null;
 }
 
 export interface ShopApi
@@ -67,7 +33,6 @@ export interface ShopApi
     loading: Getter<boolean>;
     failed: Getter<boolean>;
     error: Getter<unknown>;
-    unreached: Getter<boolean>;
     collection: Getter<ShopCollectionView | null>;
     collectionLoading: Getter<boolean>;
     collectionFailed: Getter<boolean>;
@@ -91,29 +56,15 @@ export interface ShopApi
     ordersLoading: Getter<boolean>;
     hasOlder: Getter<boolean>;
     older(): Promise<void>;
-    balance: Getter<ShopBalance | null>;
-    want(what: 'balance' | 'orders'): void;
+    want(what: 'orders'): void;
     listen(): () => void;
     refresh(): Promise<void>;
     reset(): void;
 }
 
-const funds = (error: unknown) =>
-{
-    if (!(error instanceof ApiError) || error.code !== 'shop-funds')
-    {
-        return null;
-    }
-
-    const price: unknown = typeof error.details === 'object' && error.details !== null ? Reflect.get(error.details, 'price') : undefined;
-
-    return typeof price === 'string' ? price : null;
-};
-
 export const useShop = createStore((): ShopApi =>
 {
     const account = useAccount();
-    const wallet = useWallet();
 
     const reader = () => account.user()?.id ?? null;
 
@@ -128,8 +79,6 @@ export const useShop = createStore((): ShopApi =>
     const readHeld = newestRead(held);
 
     const firstOrders = createResource(wants('orders'), () => client.shop.orders({ query: {} }), { name: 'shop.orders' });
-
-    const balance = createResource(() => (state.data()?.open === true ? wants('balance')() : null), () => client.shop.balance(), { name: 'shop.balance' });
 
     const guesses = createGuesses<ShopCollectionView | null>();
 
@@ -155,11 +104,7 @@ export const useShop = createStore((): ShopApi =>
 
     let inFlight: Promise<void> | null = null;
 
-    let poke: (() => void) | null = null;
-
     let watched: string | null = null;
-
-    let waits: (() => void)[] = [];
 
     const collection = () => guesses.over(held.data() ?? null);
 
@@ -175,7 +120,7 @@ export const useShop = createStore((): ShopApi =>
             return asked;
         }
 
-        const looks = bundle.looks.map((look) => ({ price: priceOf(state.data() ?? null, look)?.price ?? 0n, owned: owned(look) }));
+        const looks = bundle.looks.map((look) => ({ price: priceOf(state.data() ?? null, look)?.price ?? 0, owned: owned(look) }));
 
         return { ...asked, price: bundlePriceFor(asked.price, looks) };
     };
@@ -217,105 +162,11 @@ export const useShop = createStore((): ShopApi =>
         holds = 0;
     };
 
-    const later = (ms: number, run: () => void) =>
-    {
-        const cancel = runtime().clock.after(ms, () =>
-        {
-            waits = waits.filter((one) => one !== cancel);
-            run();
-        });
-
-        waits.push(cancel);
-
-        return cancel;
-    };
-
-    /** The order as the shop last said, once it is paid, failed, ran out or was refunded; null once it has been waited for long enough. */
-    const settled = (id: string, deadline: string, era: number) =>
-        new Promise<ShopOrderView | null>((resolve) =>
-        {
-            const until = Date.parse(deadline) + LAPSE_MS;
-            let asking = false;
-            let cancel: (() => void) | null = null;
-
-            const done = (order: ShopOrderView | null) =>
-            {
-                cancel?.();
-                poke = null;
-                resolve(order);
-            };
-
-            const look = () =>
-            {
-                if (era !== age)
-                {
-                    done(null);
-                    return;
-                }
-
-                if (asking)
-                {
-                    return;
-                }
-
-                asking = true;
-                cancel?.();
-                cancel = null;
-
-                void client.shop.one({ params: { id } }).then((order) => order, () => null).then((order) =>
-                {
-                    asking = false;
-
-                    if (era !== age)
-                    {
-                        done(null);
-                        return;
-                    }
-
-                    if (order !== null && order.state !== 'quoted' && order.state !== 'sent')
-                    {
-                        done(order);
-                        return;
-                    }
-
-                    if (runtime().clock.now() > until)
-                    {
-                        done(null);
-                        return;
-                    }
-
-                    cancel = later(SETTLE_MS, look);
-                });
-            };
-
-            poke = look;
-            look();
-        });
-
-    const receipt = (hash: string, era: number) =>
-        new Promise<boolean | null>((resolve) =>
-        {
-            let left = RECEIPT_TRIES;
-
-            const look = () =>
-            {
-                void wallet.settled(hash).then((status) =>
-                {
-                    left -= 1;
-
-                    if (status !== null || left === 0 || era !== age)
-                    {
-                        resolve(status);
-                        return;
-                    }
-
-                    later(RECEIPT_WAIT_MS, look);
-                });
-            };
-
-            look();
-        });
-
+    /**
+     * One POST buys a look or a bundle, for the reader or for a friend: the server takes the
+     * Coins from the buyer's balance and answers `{given}`. There is no wallet to ask and no
+     * chain to wait for, so there is nothing to settle afterwards.
+     */
     const run = async (item: string, recipient: string | null) =>
     {
         const era = age;
@@ -329,7 +180,7 @@ export const useShop = createStore((): ShopApi =>
             }
         };
 
-        setBuying({ item, for: recipient, step: 'preparing', order: null, chainId: null, from: null, hash: null, said: null, short: null });
+        setBuying({ item, for: recipient, step: 'preparing', said: null });
 
         const arrived = () =>
         {
@@ -349,10 +200,7 @@ export const useShop = createStore((): ShopApi =>
         }
         catch (error)
         {
-            const price = funds(error);
-            const inWallet = price === null ? null : await client.shop.balance().then((read) => read.wallet, () => null);
-
-            set({ step: 'failed', said: whyShop(error), short: price === null ? null : { price, held: inWallet } });
+            set({ step: 'failed', said: whyShop(error) });
             return;
         }
 
@@ -363,63 +211,9 @@ export const useShop = createStore((): ShopApi =>
             return;
         }
 
-        const { order, call } = placed;
-
-        set({ order, chainId: call.chainId });
-
-        // The staff may have changed the price since the page read the shop: the quote is the server's word.
-        if (recipient === null && untrack(() => priceNow(item))?.price !== BigInt(order.price))
-        {
-            void state.refetch();
-        }
-
-        const blocked = await readyToSend(wallet, account.address(), call.chainId);
-
-        if (blocked !== null)
-        {
-            set({ step: 'failed', said: SEND_COPY[blocked] });
-            return;
-        }
-
-        set({ step: 'wallet', from: wallet.address() });
-
-        const hash = await wallet.send(call.to, call.data, { value: call.value, ...(call.gasPrice === undefined ? {} : { gasPrice: call.gasPrice }) });
-
-        if (hash === null)
-        {
-            set({ step: 'failed', said: SEND_COPY[REFUSAL_OF[wallet.failure() ?? 'unknown']] });
-            return;
-        }
-
-        set({ step: 'chain', hash });
-
-        void client.shop.sent({ params: { id: order.id }, input: { hash } }).catch(() => undefined);
-        void receipt(hash, era).then(() => poke?.());
-
-        const landed = await settled(order.id, order.deadline, era);
-
-        if (era !== age)
-        {
-            return;
-        }
-
-        if (landed === null)
-        {
-            return;
-        }
-
-        if (landed.state === 'paid')
-        {
-            set({ step: 'done', order: landed, said: landed.delivered === false ? 'shop.step.nothing' : null });
-            arrived();
-            return;
-        }
-
-        set({
-            step: 'failed',
-            order: landed,
-            said: landed.state === 'failed' ? failureOf(landed.failure) : landed.state === 'expired' ? 'shop.failure.expired' : 'shop.step.nothing'
-        });
+        // The server answered with an order and a wallet call, which this app no longer pays:
+        // the Coins were never taken, so the buy fails instead of leaving a half-paid order.
+        set({ step: 'failed', said: 'shop.failure.other' });
     };
 
     return {
@@ -427,11 +221,6 @@ export const useShop = createStore((): ShopApi =>
         loading: () => state.loading(),
         failed: () => state.error() !== null,
         error: state.error,
-        unreached: () =>
-        {
-            const error = state.error();
-            return error instanceof ApiError && error.code === 'chain-unreachable';
-        },
 
         collection,
 
@@ -517,8 +306,6 @@ export const useShop = createStore((): ShopApi =>
             setOlderCursor(page.cursor ?? null);
         },
 
-        balance: () => balance.data() ?? null,
-
         want(what)
         {
             setWanted((now) => (now.includes(what) ? now : [...now, what]));
@@ -538,7 +325,6 @@ export const useShop = createStore((): ShopApi =>
             {
                 if (scope === 'me' && (id === undefined || id === 'shop') && untrack(() => account.user()) !== null)
                 {
-                    poke?.();
                     mine();
                 }
             });
@@ -570,14 +356,6 @@ export const useShop = createStore((): ShopApi =>
         reset()
         {
             age += 1;
-
-            for (const cancel of waits)
-            {
-                cancel();
-            }
-
-            waits = [];
-            poke = null;
             inFlight = null;
             watched = null;
             quiet();

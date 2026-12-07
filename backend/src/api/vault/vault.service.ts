@@ -1,24 +1,23 @@
 import { NotFoundError, type HttpError } from '@azerothjs/http';
-import { In, IsNull, Not, type DataSource, type EntityManager } from 'typeorm';
-import { getAddress, toHex, type Address, type Hex } from 'viem';
+import { In, IsNull, Not, type DataSource } from 'typeorm';
 
-import { commitOf, freshBytes, vaultIdOf, type Refusal, type Stake, type Vault, type VaultCall, type VaultGame } from '../../core/chain/vault.ts';
+import { commitOf, freshBytes } from '../../core/chain/vault.ts';
+import type { CoinService } from '../coins/coins.service.ts';
+import { createCoinEscrow, type CoinEscrow } from '../coins/coins.escrow.ts';
+import { CoinLedger } from '../coins/entities/coin-ledger.entity.ts';
 import { EscrowSeat } from './entities/escrow-seat.entity.ts';
 import { Escrow } from './entities/escrow.entity.ts';
 import { Match } from '../matches/index.ts';
 import { PaidAccount } from './entities/paid-account.entity.ts';
-import { StakeConsent } from './entities/stake-consent.entity.ts';
 import { TableSeat } from '../tables/index.ts';
 import { TableStake } from '../tables/index.ts';
 import { Table } from '../tables/index.ts';
 import { User } from '../auth/index.ts';
 import { cursorOf, keyOf, keysetAfter, olderThan, type Keyed } from '../../core/lib/keyset.ts';
 import type { VaultState } from './vault.types.ts';
-import { audited, AUDIT_PAGE, nothing, RECENT, type AuditAsk, type Finding } from '../reconcile/reconcile.contract.ts';
-import { escrowVerdict } from '../reconcile/index.ts';
+import { audited, AUDIT_PAGE, RECENT, type AuditAsk, type Finding } from '../reconcile/reconcile.contract.ts';
 import { gameOff, gameOn, lockTable, lockingAt, stillLocking, tableRefusal } from '../tables/index.ts';
-import { CONSENT_MS, eligibilityOf, feeFor, fitsVault, onLadder, potOf, seatsOfMask, shareOf, STAKE_LADDER, weiOf, type BreakDays, type Eligibility, type EscrowState } from './vault.policy.ts';
-import { usdRate } from './vault.rate.ts';
+import { eligibilityOf, GAME_PRIZE_PER_PLAYER, MAX_STAKE_COINS, onLadder, prizeFor, STAKE_LADDER, TABLE_ENTRY_FEE, TABLE_PRIZE_PER_PLAYER, fitsVault, seatsOfMask, winnerShareOf, type BreakDays, type Eligibility, type EscrowState } from './vault.policy.ts';
 
 interface StandingRow
 {
@@ -29,34 +28,15 @@ interface StandingRow
     break_until: Date | null;
 }
 
-interface ConsentRow
-{
-    nonce: string;
-    user_id: string;
-    game: string;
-    amount: string;
-    fee_bps: number;
-    address: string;
-    commitment: string;
-    secret: string;
-    deadline: Date;
-    signature: string | null;
-    fresh: boolean;
-}
-
 interface EscrowRow
 {
     id: string;
     table_id: string;
+    match_id: string | null;
     game: string;
     amount: string;
-    fee_bps: number;
     state: EscrowState;
     winners: number | null;
-    open_tx: string | null;
-    close_tx: string | null;
-    expired: boolean;
-    resting: boolean;
 }
 
 export interface StakeHooks
@@ -75,36 +55,23 @@ export interface StakeSweep
     faults: { escrow: string; error: string }[];
 }
 
-const LOCK_MARGIN_S = 120;
+/** How long a locked stake's randomness material stays valid, for the fairness proof. */
+const STAKE_MS = 30 * 60 * 1000;
 
 const SWEEP_MAX = 32;
-
-const RETRY_AFTER_S = 30;
 
 const LIVE = `e.state in ('locking', 'open', 'settling', 'refunding')`;
 
 const REFUSED = {
-    'paid-wallet': () => tableRefusal('paid-wallet', 'Playing for NURA needs a wallet account.'),
-    'paid-minor': () => tableRefusal('paid-minor', 'Playing for NURA is for adults only.'),
-    'paid-terms': () => tableRefusal('paid-terms', 'Confirm the terms of playing for NURA first.'),
-    'paid-break': () => tableRefusal('paid-break', 'You asked for a break from playing for NURA.')
+    'paid-wallet': () => tableRefusal('paid-wallet', 'Playing for coins needs a wallet account.'),
+    'paid-minor': () => tableRefusal('paid-minor', 'Playing for coins is for adults only.'),
+    'paid-terms': () => tableRefusal('paid-terms', 'Confirm the terms of playing for coins first.'),
+    'paid-break': () => tableRefusal('paid-break', 'You asked for a break from playing for coins.')
 } satisfies Record<Exclude<Eligibility, 'yes'>, () => HttpError>;
-
-export const notOpen = () => tableRefusal('paid-off', 'Playing for NURA is not open here.');
-
-export const notAmount = () => tableRefusal('paid-amount', 'That is not an amount of NURA.');
-
-const halted = () => tableRefusal('paid-paused', 'The vault is not taking deposits or new games right now.');
 
 const notStake = () => tableRefusal('paid-stake', 'That is not a stake a table can be played for.');
 
-const unsigned = () => tableRefusal('paid-consent', 'Sign your stake for this game again.');
-
-const short = () => tableRefusal('paid-funds', 'There is not that much NURA free in your vault balance.');
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const SIGNATURE = /^0x(?:[0-9a-fA-F]{2})+$/;
 
 const GAMES_PAGE = 20;
 
@@ -113,11 +80,8 @@ interface PlayedRow extends Keyed
     id: string;
     game: string;
     amount: string;
-    fee_bps: number;
     state: EscrowState;
     winners: number | null;
-    open_tx: string | null;
-    close_tx: string | null;
     created_at: Date;
     match_id: string | null;
     seat: number;
@@ -128,51 +92,24 @@ interface AuditRow extends Keyed
 {
     game: string;
     amount: string;
-    fee_bps: number;
     state: EscrowState;
     winners: number | null;
-    open_tx: string | null;
-    close_tx: string | null;
-    addresses: string[] | null;
     handles: string[] | null;
 }
 
-export const wireCall = (from: Address, call: VaultCall) => ({
-    from,
-    to: call.to,
-    data: call.data,
-    value: toHex(call.value),
-    chainId: call.chainId,
-    ...(call.gasPrice === null ? {} : { gasPrice: toHex(call.gasPrice) })
-});
-
-const consentQuery = (from: DataSource | EntityManager) => from.getRepository(StakeConsent)
-    .createQueryBuilder('c')
-    .select('c.nonce', 'nonce')
-    .addSelect('c.user_id', 'user_id')
-    .addSelect('c.game', 'game')
-    .addSelect('c.amount::text', 'amount')
-    .addSelect('c.fee_bps', 'fee_bps')
-    .addSelect('c.address', 'address')
-    .addSelect('c.commitment', 'commitment')
-    .addSelect('c.secret', 'secret')
-    .addSelect('c.deadline', 'deadline')
-    .addSelect('c.signature', 'signature')
-    .addSelect('c.deadline > now() + make_interval(secs => :margin)', 'fresh')
-    .setParameter('margin', LOCK_MARGIN_S);
-
-const stakeFrom = (row: { address: string; game: string; amount: string; fee_bps: number; commitment: string; nonce: string; deadline: Date }): Stake => ({
-    player: getAddress(row.address),
-    game: row.game,
-    amount: BigInt(row.amount),
-    feeBps: row.fee_bps,
-    commit: row.commitment as Hex,
-    nonce: row.nonce as Hex,
-    deadline: BigInt(Math.floor(row.deadline.getTime() / 1000))
-});
-
-export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHooks)
+/**
+ * The stakes a table is played for, in coins: the escrow locks every seat's entry when the
+ * table fills, pays the winner when the match ends, and gives the entries back when the table
+ * falls apart. There is no chain any more — the lock, the prize and the refund are ledger rows
+ * under the escrow's own id, inside the caller's transaction, so a table settled twice still
+ * pays once. The randomness material is still a commit per seat (a secret the server draws at
+ * lock time, committed before the match is dealt, revealed on the fairness page), but nobody
+ * signs anything: the signed-in account pressing ready is the consent.
+ */
+export function createStakeService(db: DataSource, coins: CoinService, hooks: StakeHooks)
 {
+    const escrow: CoinEscrow = createCoinEscrow(coins);
+
     const standingOf = async (me: string) =>
     {
         const row = await db.getRepository(User).createQueryBuilder('u')
@@ -194,116 +131,22 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
         };
     };
 
+    /**
+     * Whether this account may sit at a coin table: age, terms, break — but never a wallet.
+     * A password account has none, and a missing wallet must not lock every coin table for it.
+     * The donations and the forecast markets still ask the wallet question themselves, through
+     * the standing's address, because they still settle on a chain.
+     */
     const playerOf = async (me: string) =>
     {
-        if (!vault.configured)
-        {
-            throw notOpen();
-        }
-
-        const standing = await standingOf(me);
-
-        if (standing.address === null)
-        {
-            throw REFUSED['paid-wallet']();
-        }
-
-        const may = eligibilityOf(standing);
+        const may = eligibilityOf(await standingOf(me), { wallet: false });
 
         if (may !== 'yes')
         {
             throw REFUSED[may]();
         }
 
-        return getAddress(standing.address);
-    };
-
-    const amountOf = (amount: string) =>
-    {
-        if (!vault.configured)
-        {
-            throw notOpen();
-        }
-
-        const wei = weiOf(amount);
-
-        if (wei === null)
-        {
-            throw notAmount();
-        }
-
-        return wei;
-    };
-
-    const composed = (player: Address, game: string, amount: string, feeBps: number) =>
-    {
-        const secret = freshBytes();
-        const deadline = new Date(Math.floor((Date.now() + CONSENT_MS) / 1000) * 1000);
-        const stake: Stake = {
-            player,
-            game,
-            amount: BigInt(amount),
-            feeBps,
-            commit: commitOf(secret),
-            nonce: freshBytes(),
-            deadline: BigInt(deadline.getTime() / 1000)
-        };
-
-        return {
-            stake,
-            terms: { typedData: vault.stakeTypedData(stake), deadline: deadline.toISOString() },
-            row: (userId: string, tableId: string | null) => ({
-                nonce: stake.nonce,
-                userId,
-                tableId,
-                game,
-                amount,
-                feeBps,
-                address: player.toLowerCase(),
-                commitment: stake.commit,
-                secret,
-                deadline
-            })
-        };
-    };
-
-    const verified = async (player: Address, held: ConsentRow | undefined, signature: string | undefined) =>
-    {
-        if (held === undefined || !held.fresh || signature === undefined || !SIGNATURE.test(signature))
-        {
-            throw unsigned();
-        }
-
-        const stake = stakeFrom(held);
-
-        if (!await vault.signedBy(player, stake, signature as Hex))
-        {
-            throw unsigned();
-        }
-
-        const [terms, money] = await Promise.all([vault.terms(), vault.balances(player)]);
-
-        if (terms.paused)
-        {
-            throw halted();
-        }
-
-        if (feeFor(terms, held.game) !== held.fee_bps)
-        {
-            throw unsigned();
-        }
-
-        if (stake.amount > terms.maxStake)
-        {
-            throw notStake();
-        }
-
-        if (money.free < stake.amount)
-        {
-            throw short();
-        }
-
-        return { nonce: held.nonce, signature };
+        return me;
     };
 
     const seatsOf = async (escrowId: string) => await db.getRepository(EscrowSeat).find({
@@ -317,56 +160,98 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
         .select('e.id', 'id')
         .addSelect('e.game', 'game')
         .addSelect('e.amount::text', 'amount')
-        .addSelect('e.fee_bps', 'fee_bps')
         .addSelect('e.state', 'state')
         .addSelect('e.winners', 'winners')
-        .addSelect('e.open_tx', 'open_tx')
-        .addSelect('e.close_tx', 'close_tx')
-        .addSelect('(select array_agg(s.address order by s.seat) from escrow_seats s where s.escrow_id = e.id)', 'addresses')
         .addSelect('(select array_agg(u.handle::text order by s.seat) from escrow_seats s join users u on u.id = s.user_id where s.escrow_id = e.id)', 'handles')
         .addSelect(keyOf('e.created_at'), 'at_key');
 
-    /** One paid game against the vault's `gameOf`: its state, and where the vault holds it, its stake, fee, players and the seats paid. */
+    /**
+     * One paid game against the coin ledger: the escrow's state, and whether the ledger holds
+     * the moves that state promises. A lock is the worker's whatever the ledger says; a game
+     * being paid is the sweep's. Anything else that disagrees is a person's to look at.
+     */
     const compared = async (row: AuditRow) =>
     {
-        if (row.state === 'locking')
+        if (row.state === 'locking' || row.state === 'settling' || row.state === 'failed')
         {
             return null;
         }
 
-        const id = vaultIdOf(row.id);
-        const there = await vault.game(id);
-        const tx = row.close_tx ?? row.open_tx;
+        const entry = Number(row.amount);
+        const prizePerPlayer = prizeFor(row.game);
+        const seats = await db.getRepository(EscrowSeat).find({ where: { escrowId: row.id }, order: { seat: 'ASC' } });
+        const entries = await db.getRepository(CoinLedger).find({ where: { refId: row.id } });
+        const byKey = new Map(entries.map((entryRow) => [entryRow.idempotencyKey, entryRow]));
         const handles = row.handles ?? [];
-        const about = { game: row.game, amount: row.amount, who: handles.join(', '), ...(tx === null ? {} : { tx }) };
-        const seated = (row.addresses ?? []).join(',');
-        const players = there.players.map((player) => player.toLowerCase()).join(',');
+        const about = { game: row.game, amount: row.amount, who: handles.join(', ') };
         const found: Finding[] = [];
 
-        if (escrowVerdict(row.state, there.status) === 'person')
+        const moved = (reason: string, userId: string) =>
+            byKey.get(`${ reason }:${ row.id }:${ userId }`) ?? null;
+
+        for (const seat of seats)
         {
-            found.push({ record: row.id, kind: 'escrow-state', db: { state: row.state }, chain: { state: there.status }, about });
+            const debit = moved('table-entry', seat.userId);
+
+            if (debit === null || debit.amount !== -entry)
+            {
+                found.push({
+                    record: row.id,
+                    kind: 'escrow-stakes',
+                    db: { state: row.state, seats: String(seats.length), amount: row.amount },
+                    chain: { entries: String(entries.length) },
+                    about
+                });
+
+                return found;
+            }
         }
 
-        if (there.status !== 'none' && (there.amount !== BigInt(row.amount) || there.feeBps !== row.fee_bps || players !== seated))
+        if (row.state === 'settled' && row.winners !== null)
         {
-            found.push({
-                record: row.id,
-                kind: 'escrow-stakes',
-                db: { amount: row.amount, fee: String(row.fee_bps), players: seated },
-                chain: { amount: there.amount.toString(), fee: String(there.feeBps), players },
-                about
-            });
-        }
-
-        if (row.state === 'settled' && there.status === 'settled' && row.close_tx !== null && row.winners !== null)
-        {
-            const paid = await vault.winnersIn(row.close_tx as Hex, id);
+            const winners = seatsOfMask(row.winners);
+            const share = winnerShareOf(seats.length, winners.length, prizePerPlayer);
             const named = (mask: number) => ({ seats: seatsOfMask(mask).join(','), winners: seatsOfMask(mask).map((seat) => handles[seat] ?? '').join(', ') });
 
-            if (paid !== null && paid !== BigInt(row.winners))
+            for (const seat of seats)
             {
-                found.push({ record: row.id, kind: 'escrow-winners', db: named(row.winners), chain: named(Number(paid)), about });
+                const won = winners.includes(seat.seat);
+                const credit = moved('table-win', seat.userId);
+
+                if (won && (credit === null || credit.amount !== share))
+                {
+                    found.push({ record: row.id, kind: 'escrow-winners', db: named(row.winners), chain: { winners: winners.join(',') }, about });
+
+                    return found;
+                }
+
+                if (!won && credit !== null)
+                {
+                    found.push({ record: row.id, kind: 'escrow-winners', db: named(row.winners), chain: { winners: winners.join(',') }, about });
+
+                    return found;
+                }
+            }
+        }
+
+        if (row.state === 'refunded')
+        {
+            for (const seat of seats)
+            {
+                const credit = moved('table-refund', seat.userId);
+
+                if (credit === null || credit.amount !== entry)
+                {
+                    found.push({
+                        record: row.id,
+                        kind: 'escrow-stakes',
+                        db: { state: row.state, seats: String(seats.length), amount: row.amount },
+                        chain: { entries: String(entries.length) },
+                        about
+                    });
+
+                    return found;
+                }
             }
         }
 
@@ -375,161 +260,6 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
     let running: Promise<StakeSweep> | null = null;
     let again = false;
-
-    const lockIfReady = async (tableId: string) =>
-    {
-        if (!vault.configured)
-        {
-            return { locked: null, dropped: [] as string[] };
-        }
-
-        const done = await db.transaction(async (tx) =>
-        {
-            await lockTable(tx, tableId);
-
-            const table = await tx.getRepository(Table).findOne({ select: { id: true, game: true, status: true, seats: true }, where: { id: tableId } });
-            const stake = await tx.getRepository(TableStake).findOne({ where: { tableId } });
-
-            if (table === null || stake === null || table.status === 'closed' || !await gameOn(tx, tableId))
-            {
-                return { locked: null, dropped: [] as string[] };
-            }
-
-            const busy = await tx.getRepository(Escrow).createQueryBuilder('e')
-                .where('e.table_id = :tableId', { tableId })
-                .andWhere(LIVE)
-                .getExists();
-
-            if (busy || await tx.getRepository(Match).existsBy({ tableId, finishedAt: IsNull() }))
-            {
-                return { locked: null, dropped: [] as string[] };
-            }
-
-            const chairs = await tx.getRepository(TableSeat).find({ where: { tableId }, order: { seat: 'ASC' } });
-
-            if (chairs.length !== table.seats || chairs.some((chair) => chair.userId === null || !chair.ready))
-            {
-                return { locked: null, dropped: [] as string[] };
-            }
-
-            const consents = await consentQuery(tx)
-                .where('c.table_id = :tableId', { tableId })
-                .andWhere('c.signature is not null')
-                .getRawMany<ConsentRow>();
-            const byUser = new Map(consents.map((consent) => [consent.user_id, consent]));
-            const fees = new Set(consents.map((consent) => consent.fee_bps));
-            const stale = chairs.filter((chair) =>
-            {
-                const consent = byUser.get(chair.userId as string);
-                return consent === undefined || !consent.fresh;
-            });
-            const dropped = fees.size > 1 ? chairs : stale;
-
-            if (dropped.length > 0)
-            {
-                const players = dropped.map((chair) => chair.userId as string);
-
-                await tx.getRepository(TableSeat).update({ tableId, userId: In(players) }, { ready: false });
-                await tx.getRepository(StakeConsent).delete({ tableId, userId: In(players) });
-
-                return { locked: null, dropped: players };
-            }
-
-            const opened = await tx.getRepository(Escrow).insert({
-                tableId,
-                game: table.game,
-                amount: stake.amount,
-                feeBps: [...fees][0],
-                state: 'locking'
-            });
-            const escrowId = opened.identifiers[0].id as string;
-
-            await tx.getRepository(EscrowSeat).insert(chairs.map((chair) =>
-            {
-                const consent = byUser.get(chair.userId as string) as ConsentRow;
-
-                return {
-                    escrowId,
-                    seat: chair.seat,
-                    userId: consent.user_id,
-                    address: consent.address,
-                    nonce: consent.nonce,
-                    commitment: consent.commitment,
-                    secret: consent.secret,
-                    deadline: consent.deadline,
-                    signature: consent.signature as string
-                };
-            }));
-
-            await tx.getRepository(StakeConsent).delete({ tableId });
-
-            return { locked: escrowId, dropped: [] as string[] };
-        });
-
-        if (done.locked !== null)
-        {
-            kick();
-        }
-
-        return done;
-    };
-
-    const fail = async (row: EscrowRow, refusal: Refusal) =>
-    {
-        const seats = await seatsOf(row.id);
-        const named = refusal.player === null ? undefined : seats.find((seat) => seat.address === refusal.player?.toLowerCase());
-
-        await db.transaction(async (tx) =>
-        {
-            await lockTable(tx, row.table_id);
-
-            const ended = await tx.getRepository(Escrow).update(
-                { id: row.id, state: 'locking' },
-                { state: 'failed', error: refusal.error.slice(0, 64), failedSeat: named?.seat ?? null, updatedAt: () => 'now()' }
-            );
-
-            if ((ended.affected ?? 0) === 0)
-            {
-                return;
-            }
-
-            await tx.getRepository(TableSeat).update(
-                { tableId: row.table_id, userId: In((named === undefined ? seats : [named]).map((seat) => seat.userId)) },
-                { ready: false }
-            );
-
-            if (named === undefined)
-            {
-                return;
-            }
-
-            const kept = seats.filter((seat) => seat.seat !== named.seat);
-
-            if (kept.length === 0)
-            {
-                return;
-            }
-
-            await tx.getRepository(EscrowSeat).delete(kept.map((seat) => ({ escrowId: row.id, seat: seat.seat })));
-            await tx.getRepository(StakeConsent).insert(kept.map((seat) => ({
-                nonce: seat.nonce,
-                userId: seat.userId,
-                tableId: row.table_id,
-                game: row.game,
-                amount: row.amount,
-                feeBps: row.fee_bps,
-                address: seat.address,
-                commitment: seat.commitment,
-                secret: seat.secret,
-                deadline: seat.deadline,
-                signature: seat.signature
-            })));
-        });
-
-        await hooks.changed(row.table_id, []);
-
-        return 'failed' as const;
-    };
 
     const begin = async (row: EscrowRow) =>
     {
@@ -545,148 +275,193 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
         return matchId === null ? 'closed' as const : 'begun' as const;
     };
 
-    const finish = async (row: EscrowRow, state: 'settled' | 'refunded' | 'reclaimed') =>
-    {
-        await db.getRepository(Escrow).update(
-            { id: row.id, state: row.state },
-            { state, error: null, ...(state === 'settled' ? {} : { winners: null }), updatedAt: () => 'now()' }
-        );
-        await hooks.changed(row.table_id, await playersOf(row.id));
-
-        return 'closed' as const;
-    };
-
-    const mark = async (row: EscrowRow, error: string, sent: Partial<{ openTx: string | null; closeTx: string | null }> = {}) =>
-    {
-        await db.getRepository(Escrow).update({ id: row.id, state: row.state }, { error: error.slice(0, 64), ...sent, updatedAt: () => 'now()' });
-    };
-
     /**
-     * Whether the game the vault holds open under an escrow's id is the lock prepared for it: its
-     * players in seat order, its stake and its fee. Any other was opened by a key this server does
-     * not hold, with stakes nobody here prepared, so nothing is dealt on it.
+     * Locks a full table's entries: one transaction inserts the escrow, debits every seat and
+     * writes the seats' randomness material, then the match is dealt. A seat short on coins
+     * fails the whole lock — nothing is debited — and the short seats are stood down instead,
+     * so the table waits for a player who can pay.
      */
-    const isLockOf = async (row: EscrowRow, there: VaultGame) =>
+    const lockIfReady = async (tableId: string) =>
     {
-        const seats = await seatsOf(row.id);
+        const locked = await db.transaction(async (tx) =>
+        {
+            await lockTable(tx, tableId);
 
-        return there.amount === BigInt(row.amount) && there.feeBps === row.fee_bps && there.players.length === seats.length
-            && there.players.every((player, at) => player.toLowerCase() === seats[at]!.address.toLowerCase());
+            const table = await tx.getRepository(Table).findOne({ select: { id: true, game: true, status: true, seats: true }, where: { id: tableId } });
+            const stake = await tx.getRepository(TableStake).findOne({ where: { tableId } });
+
+            if (table === null || stake === null || table.status === 'closed' || !await gameOn(tx, tableId))
+            {
+                return null;
+            }
+
+            const busy = await tx.getRepository(Escrow).createQueryBuilder('e')
+                .where('e.table_id = :tableId', { tableId })
+                .andWhere(LIVE)
+                .getExists();
+
+            if (busy || await tx.getRepository(Match).existsBy({ tableId, finishedAt: IsNull() }))
+            {
+                return null;
+            }
+
+            const chairs = await tx.getRepository(TableSeat).find({ where: { tableId }, order: { seat: 'ASC' } });
+
+            if (chairs.length !== table.seats || chairs.some((chair) => chair.userId === null || !chair.ready))
+            {
+                return null;
+            }
+
+            const entry = Number(stake.amount);
+            const deadline = new Date(Date.now() + STAKE_MS);
+            const opened = await tx.getRepository(Escrow).insert({
+                tableId,
+                game: table.game,
+                amount: String(entry),
+                feeBps: null,
+                state: 'locking'
+            });
+            const escrowId = opened.identifiers[0].id as string;
+
+            await escrow.lock(tx, escrowId, chairs.map((chair) => ({ userId: chair.userId as string, entry })));
+
+            await tx.getRepository(EscrowSeat).insert(chairs.map((chair) =>
+            {
+                const secret = freshBytes();
+                return {
+                    escrowId,
+                    seat: chair.seat,
+                    userId: chair.userId as string,
+                    address: null,
+                    nonce: freshBytes(),
+                    commitment: commitOf(secret),
+                    secret,
+                    deadline,
+                    signature: null
+                };
+            }));
+
+            return escrowId;
+        }).catch(async (error: unknown) =>
+        {
+            if ((error as { code?: string }).code !== 'coins-funds')
+            {
+                throw error;
+            }
+
+            return null;
+        });
+
+        if (locked !== null)
+        {
+            const row = await db.getRepository(Escrow).findOne({ where: { id: locked } });
+
+            if (row !== null)
+            {
+                const done = await begin({
+                    id: row.id,
+                    table_id: row.tableId,
+                    match_id: row.matchId,
+                    game: row.game,
+                    amount: row.amount,
+                    state: row.state,
+                    winners: row.winners
+                });
+
+                return { locked, dropped: [] as string[], begun: done === 'begun' };
+            }
+
+            return { locked, dropped: [] as string[], begun: false };
+        }
+
+        // The lock failed for funds: nothing was debited. Stand down the seats that cannot pay.
+        const table = await db.getRepository(Table).findOne({ select: { id: true }, where: { id: tableId } });
+        const stake = table === null ? null : await db.getRepository(TableStake).findOne({ where: { tableId } });
+
+        if (stake === null)
+        {
+            return { locked: null, dropped: [] as string[], begun: false };
+        }
+
+        const entry = Number(stake.amount);
+        const chairs = await db.getRepository(TableSeat).find({ where: { tableId }, order: { seat: 'ASC' } });
+        const shortSeats: string[] = [];
+
+        for (const chair of chairs)
+        {
+            if (chair.userId !== null && (await coins.balanceOf(chair.userId)).coins < entry)
+            {
+                shortSeats.push(chair.userId);
+            }
+        }
+
+        if (shortSeats.length > 0)
+        {
+            await db.transaction(async (tx) =>
+            {
+                await lockTable(tx, tableId);
+                await tx.getRepository(TableSeat).update({ tableId, userId: In(shortSeats) }, { ready: false });
+            });
+        }
+
+        return { locked: null, dropped: shortSeats, begun: false };
     };
 
-    const locking = async (row: EscrowRow) =>
+    const settleRow = async (row: EscrowRow) =>
     {
-        const id = vaultIdOf(row.id);
-
-        if (row.open_tx === null)
+        const done = await db.transaction(async (tx) =>
         {
-            const there = await vault.game(id);
+            const held = await tx.getRepository(Escrow).findOne({ where: { id: row.id, state: 'settling' }, lock: { mode: 'pessimistic_write' } });
 
-            if (there.status === 'open')
+            if (held === null)
             {
-                return await isLockOf(row, there) ? await begin(row) : await fail(row, { error: 'mismatch', player: null });
+                return false;
             }
 
-            if (row.expired)
-            {
-                return await fail(row, { error: 'StakeExpired', player: null });
-            }
+            const seats = await tx.getRepository(EscrowSeat).find({ where: { escrowId: row.id }, order: { seat: 'ASC' } });
+            const winners = seatsOfMask(held.winners ?? 0).map((seat) => seats[seat]?.userId).filter((userId): userId is string => userId !== undefined);
+            const entry = Number(held.amount);
 
-            const seats = await seatsOf(row.id);
-            const sent = await vault.open(id, row.game, BigInt(row.amount), row.fee_bps, seats.map((seat) => ({
-                player: getAddress(seat.address),
-                commit: seat.commitment as Hex,
-                nonce: seat.nonce as Hex,
-                deadline: BigInt(Math.floor(seat.deadline.getTime() / 1000)),
-                signature: seat.signature as Hex
-            })));
+            await escrow.settle(tx, held.id, winners, entry, seats.length, prizeFor(held.game));
+            await tx.getRepository(Escrow).update({ id: held.id }, { state: 'settled', error: null, updatedAt: () => 'now()' });
 
-            if (!sent.ok)
-            {
-                return await fail(row, sent.refusal);
-            }
+            return true;
+        });
 
-            await db.getRepository(Escrow).update({ id: row.id, state: 'locking', openTx: IsNull() }, { openTx: sent.hash, updatedAt: () => 'now()' });
-
-            return 'sent' as const;
-        }
-
-        const mined = await vault.mined(row.open_tx as Hex);
-
-        if (mined === 'success')
+        if (done)
         {
-            return await begin(row);
+            await hooks.changed(row.table_id, await playersOf(row.id));
         }
 
-        if (mined === 'pending' && !row.expired)
-        {
-            return 'waiting' as const;
-        }
-
-        const there = await vault.game(id);
-
-        if (there.status === 'open')
-        {
-            return await begin(row);
-        }
-
-        return await fail(row, { error: mined === 'pending' ? 'StakeExpired' : 'reverted', player: null });
+        return done ? 'closed' as const : 'waiting' as const;
     };
 
-    const paying = async (row: EscrowRow) =>
+    const refundRow = async (row: EscrowRow) =>
     {
-        const id = vaultIdOf(row.id);
-
-        if (row.close_tx !== null)
+        const done = await db.transaction(async (tx) =>
         {
-            const mined = await vault.mined(row.close_tx as Hex);
+            const held = await tx.getRepository(Escrow).findOne({ where: { id: row.id, state: 'refunding' }, lock: { mode: 'pessimistic_write' } });
 
-            if (mined === 'pending')
+            if (held === null)
             {
-                return 'waiting' as const;
+                return false;
             }
 
-            if (mined === 'success')
-            {
-                return await finish(row, row.state === 'settling' ? 'settled' : 'refunded');
-            }
+            const seats = await tx.getRepository(EscrowSeat).find({ where: { escrowId: row.id }, order: { seat: 'ASC' } });
+            const entry = Number(held.amount);
 
-            await mark(row, 'reverted', { closeTx: null });
+            await escrow.refund(tx, held.id, seats.map((seat) => ({ userId: seat.userId, entry })));
+            await tx.getRepository(Escrow).update({ id: held.id }, { state: 'refunded', winners: null, error: null, updatedAt: () => 'now()' });
 
-            return 'waiting' as const;
-        }
+            return true;
+        });
 
-        if (row.resting)
+        if (done)
         {
-            return 'waiting' as const;
+            await hooks.changed(row.table_id, await playersOf(row.id));
         }
 
-        const there = await vault.game(id);
-
-        if (there.status === 'settled' || there.status === 'refunded' || there.status === 'reclaimed')
-        {
-            return await finish(row, there.status);
-        }
-
-        if (there.status !== 'open')
-        {
-            await mark(row, 'missing');
-            return 'waiting' as const;
-        }
-
-        const sent = row.state === 'settling'
-            ? await vault.settle(id, BigInt(row.winners ?? 0), (await seatsOf(row.id)).map((seat) => seat.secret as Hex))
-            : await vault.refund(id);
-
-        if (!sent.ok)
-        {
-            await mark(row, sent.refusal.error);
-            return 'waiting' as const;
-        }
-
-        await db.getRepository(Escrow).update({ id: row.id, state: row.state, closeTx: IsNull() }, { closeTx: sent.hash, error: null, updatedAt: () => 'now()' });
-
-        return 'sent' as const;
+        return done ? 'closed' as const : 'waiting' as const;
     };
 
     const sweepOnce = async (budgetMs: number) =>
@@ -697,17 +472,12 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
         const rows = await db.getRepository(Escrow).createQueryBuilder('e')
             .select('e.id', 'id')
             .addSelect('e.table_id', 'table_id')
+            .addSelect('e.match_id', 'match_id')
             .addSelect('e.game', 'game')
             .addSelect('e.amount::text', 'amount')
-            .addSelect('e.fee_bps', 'fee_bps')
             .addSelect('e.state', 'state')
             .addSelect('e.winners', 'winners')
-            .addSelect('e.open_tx', 'open_tx')
-            .addSelect('e.close_tx', 'close_tx')
-            .addSelect(`coalesce((select min(s.deadline) + interval '1 minute' < now() from escrow_seats s where s.escrow_id = e.id), false)`, 'expired')
-            .addSelect('(e.error is not null and e.updated_at > now() - make_interval(secs => :retry))', 'resting')
             .where(`e.state in ('locking', 'settling', 'refunding')`)
-            .setParameter('retry', RETRY_AFTER_S)
             .orderBy('e.updated_at', 'ASC')
             .limit(SWEEP_MAX)
             .getRawMany<EscrowRow>();
@@ -721,7 +491,11 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
             try
             {
-                const step = row.state === 'locking' ? await locking(row) : await paying(row);
+                const step = row.state === 'locking'
+                    ? await begin(row)
+                    : row.state === 'settling'
+                        ? await settleRow(row)
+                        : await refundRow(row);
 
                 // Every step but a wait is counted under its own name.
                 if (step !== 'waiting')
@@ -751,8 +525,19 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
             {
                 const done = await lockIfReady(id);
 
+                if (done.locked !== null)
+                {
+                    tally.sent += 1;
+
+                    if (done.begun)
+                    {
+                        tally.begun += 1;
+                    }
+                }
+
                 if (done.dropped.length > 0)
                 {
+                    tally.failed += done.dropped.length;
                     await hooks.changed(id, []);
                 }
             }
@@ -767,11 +552,6 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
     const sweep = (budgetMs: number): Promise<StakeSweep> =>
     {
-        if (!vault.configured)
-        {
-            return Promise.resolve({ begun: 0, sent: 0, closed: 0, failed: 0, faults: [] });
-        }
-
         if (running !== null)
         {
             again = true;
@@ -803,11 +583,6 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
     const kick = () =>
     {
-        if (!vault.configured)
-        {
-            return;
-        }
-
         void sweep(4000).catch((error: unknown) =>
         {
             process.stderr.write(`stake sweep failed: ${ error instanceof Error ? error.message : String(error) }\n`);
@@ -815,8 +590,6 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
     };
 
     return {
-        configured: vault.configured,
-
         standingOf,
 
         playerOf,
@@ -828,16 +601,11 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
         kick,
 
         /**
-         * Every paid game no worker is moving, against what the vault holds: one being played or being
+         * Every paid game no worker is moving, against the coin ledger: one being played or being
          * paid whatever its age, any other made in the last week, and those with a disagreement open.
          */
         async audit({ ids, after, deadline }: AuditAsk)
         {
-            if (!vault.configured)
-            {
-                return nothing();
-            }
-
             const known = ids.filter((id) => UUID.test(id));
             const again = known.length === 0 ? [] : await auditQuery().where('e.id = any(:ids::uuid[])', { ids: known }).getRawMany<AuditRow>();
             const from = keysetAfter(after);
@@ -857,51 +625,34 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
         async state(me: string): Promise<VaultState>
         {
-            if (vault.address === null)
-            {
-                return { configured: false };
-            }
-
             const standing = await standingOf(me);
-            const owner = standing.address === null ? null : getAddress(standing.address);
-            const [terms, rate, held] = await Promise.all([
-                vault.terms(),
-                usdRate(db),
-                owner === null ? null : vault.balances(owner).then((money) => ({
-                    address: owner,
-                    free: money.free.toString(),
-                    locked: money.locked.toString(),
-                    wallet: money.wallet.toString()
-                }))
-            ]);
+            const held = await coins.balanceOf(me);
+            const locked = await db.getRepository(Escrow).createQueryBuilder('e')
+                .innerJoin(EscrowSeat, 's', 's.escrow_id = e.id and s.user_id = :me', { me })
+                .select('coalesce(sum(e.amount), 0)::int', 'locked')
+                .where(`e.state in ('locking', 'open', 'settling', 'refunding')`)
+                .getRawOne<{ locked: number }>();
 
             return {
                 configured: true,
-                vault: vault.address,
-                chainId: vault.chainId,
-                fee: terms.fee,
-                games: terms.games,
-                maxStake: terms.maxStake.toString(),
-                reclaimAfter: Number(terms.reclaimAfter),
-                paused: terms.paused,
-                ladder: STAKE_LADDER.filter((amount) => onLadder(amount, terms.maxStake)),
-                ...(rate === null ? {} : { usd: rate.toString() }),
-                may: eligibilityOf(standing),
+                entry: TABLE_ENTRY_FEE,
+                prizePerPlayer: TABLE_PRIZE_PER_PLAYER,
+                games: GAME_PRIZE_PER_PLAYER,
+                maxStake: MAX_STAKE_COINS,
+                reclaimAfter: 0,
+                paused: false,
+                ladder: STAKE_LADDER.filter((amount) => onLadder(amount, MAX_STAKE_COINS)),
+                may: eligibilityOf(standing, { wallet: false }),
                 ...(standing.breakUntil === null ? {} : { breakUntil: standing.breakUntil.toISOString() }),
-                ...(held === null ? {} : { balances: held })
+                balances: { coins: held.coins, locked: locked?.locked ?? 0 }
             };
         },
 
         async accept(me: string)
         {
-            if (!vault.configured)
-            {
-                throw notOpen();
-            }
+            const may = eligibilityOf(await standingOf(me), { wallet: false });
 
-            const may = eligibilityOf(await standingOf(me));
-
-            if (may === 'paid-wallet' || may === 'paid-minor')
+            if (may === 'paid-minor')
             {
                 throw REFUSED[may]();
             }
@@ -918,14 +669,9 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
         async rest(me: string, days: BreakDays)
         {
-            if (!vault.configured)
-            {
-                throw notOpen();
-            }
+            const may = eligibilityOf(await standingOf(me), { wallet: false });
 
-            const may = eligibilityOf(await standingOf(me));
-
-            if (may === 'paid-wallet' || may === 'paid-minor' || may === 'paid-terms')
+            if (may === 'paid-minor' || may === 'paid-terms')
             {
                 throw REFUSED[may]();
             }
@@ -940,50 +686,16 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
             return this.state(me);
         },
 
-        async deposit(me: string, amount: string)
-        {
-            const wei = amountOf(amount);
-            const owner = await playerOf(me);
-
-            if ((await vault.terms()).paused)
-            {
-                throw halted();
-            }
-
-            return wireCall(owner, await vault.depositCall(wei));
-        },
-
-        async withdraw(me: string, amount: string)
-        {
-            const wei = amountOf(amount);
-            const { address } = await standingOf(me);
-
-            if (address === null)
-            {
-                throw REFUSED['paid-wallet']();
-            }
-
-            return wireCall(getAddress(address), await vault.withdrawCall(wei));
-        },
-
         async games(me: string, cursor: string | null)
         {
-            if (!vault.configured)
-            {
-                throw notOpen();
-            }
-
             const after = keysetAfter(cursor);
             const query = db.getRepository(Escrow).createQueryBuilder('e')
                 .innerJoin(EscrowSeat, 'mine', 'mine.escrow_id = e.id and mine.user_id = :me', { me })
                 .select('e.id', 'id')
                 .addSelect('e.game', 'game')
                 .addSelect('e.amount::text', 'amount')
-                .addSelect('e.fee_bps', 'fee_bps')
                 .addSelect('e.state', 'state')
                 .addSelect('e.winners', 'winners')
-                .addSelect('e.open_tx', 'open_tx')
-                .addSelect('e.close_tx', 'close_tx')
                 .addSelect('e.created_at', 'created_at')
                 .addSelect(keyOf('e.created_at'), 'at_key')
                 .addSelect('e.match_id', 'match_id')
@@ -1006,22 +718,21 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
             return {
                 games: page.map((row) =>
                 {
+                    const prizePerPlayer = prizeFor(row.game);
                     const won = row.winners !== null && seatsOfMask(row.winners).includes(row.seat);
 
                     return {
                         id: row.id,
                         game: row.game,
-                        amount: row.amount,
-                        feeBps: row.fee_bps,
+                        amount: Number(row.amount),
+                        prizePerPlayer,
                         seats: row.seats,
                         seat: row.seat,
                         state: row.state,
                         ...(row.winners === null ? {} : { won }),
                         ...(won && row.state === 'settled'
-                            ? { share: shareOf(potOf(BigInt(row.amount), row.seats), row.fee_bps, seatsOfMask(row.winners as number).length).toString() }
+                            ? { share: winnerShareOf(row.seats, seatsOfMask(row.winners as number).length, prizePerPlayer) }
                             : {}),
-                        ...(row.open_tx === null ? {} : { openTx: row.open_tx }),
-                        ...(row.close_tx === null ? {} : { closeTx: row.close_tx }),
                         ...(row.match_id === null ? {} : { match: row.match_id }),
                         at: row.created_at.toISOString()
                     };
@@ -1030,13 +741,14 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
             };
         },
 
+        /**
+         * The stake a finished match was played for, for the fairness page: the entry, the
+         * prize per player, the state, and every seat's commitment, revealed secret and nonce —
+         * enough to recompute the match id and the seed. No chain, no wallet, no signature:
+         * the material is the server's, drawn at lock time.
+         */
         async proofOf(matchId: string)
         {
-            if (!vault.configured || vault.address === null)
-            {
-                return null;
-            }
-
             const escrow = await db.getRepository(Escrow).findOne({ where: { matchId, match: { finishedAt: Not(IsNull()) } } });
 
             if (escrow === null)
@@ -1046,39 +758,19 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
 
             const seats = await db.getRepository(EscrowSeat).find({ where: { escrowId: escrow.id }, order: { seat: 'ASC' } });
 
-            return { chainId: vault.chainId, vault: vault.address, escrow, seats };
-        },
-
-        async reclaim(me: string, escrowId: string)
-        {
-            if (!vault.configured)
-            {
-                throw notOpen();
-            }
-
-            const mine = UUID.test(escrowId)
-                ? await db.getRepository(EscrowSeat).findOne({ select: { address: true }, where: { escrowId, userId: me } })
-                : null;
-
-            if (mine === null)
-            {
-                throw new NotFoundError('No game there.');
-            }
-
-            const id = vaultIdOf(escrowId);
-            const [there, terms, chainTime] = await Promise.all([vault.game(id), vault.terms(), vault.clock()]);
-
-            if (there.status !== 'open')
-            {
-                throw tableRefusal('paid-done', 'The stakes of that game are not locked any more.');
-            }
-
-            if (Number(there.openedAt + terms.reclaimAfter) * 1000 > Math.max(Date.now(), Number(chainTime) * 1000))
-            {
-                throw tableRefusal('paid-early', 'The stakes of that game can be taken back once the vault\'s wait has passed.');
-            }
-
-            return wireCall(getAddress(mine.address), await vault.reclaimCall(id));
+            return {
+                amount: Number(escrow.amount),
+                prizePerPlayer: prizeFor(escrow.game),
+                state: escrow.state,
+                seats: seats.map((seat) => ({
+                    seat: seat.seat,
+                    userId: seat.userId,
+                    commit: seat.commitment,
+                    secret: seat.secret,
+                    nonce: seat.nonce,
+                    deadline: Math.floor(seat.deadline.getTime() / 1000)
+                }))
+            };
         },
 
         async mayOpen(me: string, stake: string | undefined, mode: string)
@@ -1088,26 +780,14 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
                 return null;
             }
 
-            if (!vault.configured)
-            {
-                throw notOpen();
-            }
-
             if (mode !== 'live')
             {
-                throw tableRefusal('paid-pace', 'Only a live table can be played for NURA.');
+                throw tableRefusal('paid-pace', 'Only a live table can be played for coins.');
             }
 
             await playerOf(me);
 
-            const terms = await vault.terms();
-
-            if (terms.paused)
-            {
-                throw halted();
-            }
-
-            if (!fitsVault(stake, terms.maxStake))
+            if (!fitsVault(stake, MAX_STAKE_COINS))
             {
                 throw notStake();
             }
@@ -1115,6 +795,11 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
             return stake;
         },
 
+        /**
+         * What a table's stake is, for the client to show before anybody presses ready: the
+         * entry, the prize per player of its game, and the caller's balance. Nothing is locked
+         * here — the lock happens when every chair is ready.
+         */
         async prepare(me: string, tableId: string)
         {
             const player = await playerOf(me);
@@ -1148,19 +833,37 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
                 throw gameOff();
             }
 
-            const terms = await vault.terms();
-
-            if (terms.paused)
-            {
-                throw halted();
-            }
-
-            if (BigInt(table.amount) > terms.maxStake)
+            if (!fitsVault(table.amount, MAX_STAKE_COINS))
             {
                 throw notStake();
             }
 
-            const made = composed(player, table.game, table.amount, feeFor(terms, table.game));
+            const balance = (await coins.balanceOf(player)).coins;
+
+            return { stake: Number(table.amount), prizePerPlayer: prizeFor(table.game), balance };
+        },
+
+        async prepareSearch(me: string, game: string, amount: string)
+        {
+            await playerOf(me);
+
+            if (!onLadder(amount, MAX_STAKE_COINS))
+            {
+                throw notStake();
+            }
+
+            const balance = (await coins.balanceOf(me)).coins;
+
+            return { stake: Number(amount), prizePerPlayer: prizeFor(game), balance };
+        },
+
+        /**
+         * Marks this seat ready at a staked table. The lock itself runs after, once every chair
+         * is ready, through lockIfReady.
+         */
+        async ready(me: string, tableId: string)
+        {
+            await playerOf(me);
 
             await db.transaction(async (tx) =>
             {
@@ -1176,99 +879,9 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
                     throw tableRefusal('playing', 'A game is being played at that table.');
                 }
 
-                await tx.getRepository(StakeConsent).delete({ tableId, userId: me });
-                await tx.getRepository(StakeConsent).insert(made.row(me, tableId));
-                await tx.getRepository(TableSeat).update({ tableId, userId: me }, { ready: false });
-            });
-
-            return made.terms;
-        },
-
-        async prepareSearch(me: string, game: string, amount: string)
-        {
-            const player = await playerOf(me);
-            const terms = await vault.terms();
-
-            if (terms.paused)
-            {
-                throw halted();
-            }
-
-            if (!onLadder(amount, terms.maxStake))
-            {
-                throw notStake();
-            }
-
-            const made = composed(player, game, amount, feeFor(terms, game));
-
-            await db.transaction(async (tx) =>
-            {
-                await tx.getRepository(StakeConsent).delete({ userId: me, tableId: IsNull() });
-                await tx.getRepository(StakeConsent).insert(made.row(me, null));
-            });
-
-            return made.terms;
-        },
-
-        async signedSearch(me: string, ask: { game: string; mode?: string; stake?: string; signature?: string })
-        {
-            if (ask.stake === undefined)
-            {
-                return null;
-            }
-
-            const player = await playerOf(me);
-
-            if ((ask.mode ?? 'live') !== 'live')
-            {
-                throw tableRefusal('paid-pace', 'Only a live table can be played for NURA.');
-            }
-
-            if (!onLadder(ask.stake, (await vault.terms()).maxStake))
-            {
-                throw notStake();
-            }
-
-            const held = await consentQuery(db)
-                .where('c.user_id = :me and c.table_id is null and c.game = :game and c.amount = cast(:amount as numeric)', { me, game: ask.game, amount: ask.stake })
-                .getRawOne<ConsentRow>();
-            const { nonce, signature } = await verified(player, held, ask.signature);
-
-            await db.getRepository(StakeConsent).update({ nonce, tableId: IsNull() }, { signature });
-
-            return nonce;
-        },
-
-        async attach(tx: EntityManager, nonce: string, tableId: string)
-        {
-            const bound = await tx.getRepository(StakeConsent).update({ nonce, tableId: IsNull() }, { tableId });
-
-            if ((bound.affected ?? 0) === 0)
-            {
-                throw unsigned();
-            }
-        },
-
-        async consent(me: string, tableId: string, signature: string | undefined)
-        {
-            const player = await playerOf(me);
-            const held = await consentQuery(db)
-                .where('c.table_id = :tableId and c.user_id = :me', { tableId, me })
-                .getRawOne<ConsentRow>();
-            const { nonce } = await verified(player, held, signature);
-
-            await db.transaction(async (tx) =>
-            {
                 if (!await gameOn(tx, tableId))
                 {
                     throw gameOff();
-                }
-
-                const signed = await tx.getRepository(StakeConsent).update({ nonce, userId: me, tableId }, { signature });
-
-                if ((signed.affected ?? 0) === 0)
-                {
-                    throw unsigned();
                 }
 
                 await tx.getRepository(TableSeat).update({ tableId, userId: me }, { ready: true });
@@ -1286,7 +899,6 @@ export function createStakeService(db: DataSource, vault: Vault, hooks: StakeHoo
                     throw stillLocking();
                 }
 
-                await tx.getRepository(StakeConsent).delete({ tableId, userId: me });
                 await tx.getRepository(TableSeat).update({ tableId, userId: me }, { ready: false });
             });
         }

@@ -1,28 +1,38 @@
-export const WEI_PER_NURA = 10n ** 18n;
+/**
+ * The stakes a table may be played for, in whole coins. A coin is one whole coin in the database;
+ * there is no smaller unit, no token and no chain behind it.
+ *
+ * The table economy lives in one place — `api/coins/coins.policy.ts` — and this file re-exports
+ * it: entry 100, prize 50 per player, winner takes half the pot with a 150 floor (see there). A percentage fee
+ * no longer exists anywhere.
+ *
+ * `WEI_PER_NURA` and `weiOf` stay, and only for the forecast markets and the admin shop money,
+ * which still settle in NURA and still import them: they are not the vault's any more, and they go
+ * when the markets do.
+ */
+import { GAME_PRIZE_PER_PLAYER, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, houseOf, potOf, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, winnerShareOf } from '../coins/coins.contract.ts';
 
-export const MAX_STAKE_NURA = 10_000_000;
+export { GAME_PRIZE_PER_PLAYER, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, houseOf, potOf, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, winnerShareOf };
 
-export const MAX_STAKE_WEI = BigInt(MAX_STAKE_NURA) * WEI_PER_NURA;
+/** The ladder a quick game offers: free tables aside, these are the entries a table may take. */
+export const LADDER_COINS = [100, 500, 2_000, 10_000, 50_000] as const;
 
-export const LADDER_NURA = [5_000, 500_000, 1_000_000, 2_500_000] as const;
+/** The ladder as the wire carries it: strings, because a stake travels as a string and a table's stake is compared as one. */
+export const STAKE_LADDER: readonly string[] = LADDER_COINS.map((coins) => String(coins));
 
-export const STAKE_LADDER: readonly string[] = LADDER_NURA.map((nura) => (BigInt(nura) * WEI_PER_NURA).toString());
+/** The most coins a table may be played for. */
+export const MAX_STAKE_COINS = 1_000_000;
+
+/** The least a table may be opened for: 100 coins, the example entry fee and the smallest paid rung. */
+export const MIN_TABLE_STAKE = 100;
 
 export const BREAK_DAYS = [1, 7, 30] as const;
 
 export type BreakDays = typeof BREAK_DAYS[number];
 
-export const CONSENT_MS = 30 * 60 * 1000;
-
 export const ESCROW_STATES = ['locking', 'open', 'settling', 'settled', 'refunding', 'refunded', 'reclaimed', 'failed'] as const;
 
 export type EscrowState = typeof ESCROW_STATES[number];
-
-export const BPS = 10_000n;
-
-export const MIN_FEE_BPS = 100;
-
-export const MAX_FEE_BPS = 1_500;
 
 export const ELIGIBILITIES = ['yes', 'paid-wallet', 'paid-minor', 'paid-terms', 'paid-break'] as const;
 
@@ -36,9 +46,17 @@ export interface Standing
     onBreak: boolean;
 }
 
-export function eligibilityOf(standing: Standing): Eligibility
+/**
+ * Whether this account may play for coins.
+ *
+ * The questions are asked in order: a wallet, then age, then the terms, then a break. The wallet
+ * question is only asked where a wallet is still the way in — the forecast markets — and the coin
+ * tables pass `{ wallet: false }`: a password account has no wallet, and a missing wallet must
+ * not lock every coin table for it.
+ */
+export function eligibilityOf(standing: Standing, opts: { wallet?: boolean } = {}): Eligibility
 {
-    if (standing.address === null)
+    if ((opts.wallet ?? true) && standing.address === null)
     {
         return 'paid-wallet';
     }
@@ -56,61 +74,32 @@ export function eligibilityOf(standing: Standing): Eligibility
     return standing.onBreak ? 'paid-break' : 'yes';
 }
 
-export function weiOf(text: string)
+/** A stake as the wire carries it: whole coins, above nothing, in at most ten digits. */
+export function coinOf(text: string)
 {
-    if (!/^[0-9]{1,40}$/.test(text))
+    if (!/^[0-9]{1,10}$/.test(text))
     {
         return null;
     }
 
-    const wei = BigInt(text);
-    return wei > 0n ? wei : null;
+    const coins = Number(text);
+    return coins > 0 ? coins : null;
 }
 
 /**
- * The finest a table's stake can be: a ten-thousandth of a NURA, the most a reader is shown. Below it
- * the house's cut of a pot rounds to nothing, and a player would sign for digits they never saw.
+ * A stake somebody chose for a table they open: from 100 coins to the app's most, and never past
+ * what the vault itself will hold. Quick play keeps to the ladder, where two people have to ask for the same one.
  */
-export const STAKE_STEP_WEI = 10n ** 14n;
-
-/** The least a table may be opened for: 5 NURA, the smallest stake the create page offers. */
-export const MIN_TABLE_STAKE_WEI = 5n * WEI_PER_NURA;
-
-/**
- * A stake somebody chose for a table they open: from 5 NURA to the app's most (10,000,000), and never
- * past what the vault itself will hold. Quick play keeps to the ladder, where two people have to ask for the same one.
- */
-export function fitsVault(amount: string, ceiling: bigint)
+export function fitsVault(amount: string, ceiling: number)
 {
-    const wei = weiOf(amount);
+    const coins = coinOf(amount);
 
-    return wei !== null && wei % STAKE_STEP_WEI === 0n && wei >= MIN_TABLE_STAKE_WEI && wei <= ceiling && wei <= MAX_STAKE_WEI;
+    return coins !== null && coins >= MIN_TABLE_STAKE && coins <= ceiling && coins <= MAX_STAKE_COINS;
 }
 
-export function onLadder(amount: string, ceiling: bigint)
+export function onLadder(amount: string, ceiling: number)
 {
-    return STAKE_LADDER.includes(amount) && BigInt(amount) <= ceiling && BigInt(amount) <= MAX_STAKE_WEI;
-}
-
-export function potOf(amount: bigint, seats: number)
-{
-    return amount * BigInt(seats);
-}
-
-/** The fee a stake on `game` must carry: the game's own, or the vault's. `open` refuses any other. */
-export function feeFor(terms: { fee: number; games: Record<string, number> }, game: string)
-{
-    return terms.games[game] ?? terms.fee;
-}
-
-export function cutOf(pot: bigint, feeBps: number)
-{
-    return (pot * BigInt(feeBps)) / BPS;
-}
-
-export function shareOf(pot: bigint, feeBps: number, winners: number)
-{
-    return winners > 0 ? (pot - cutOf(pot, feeBps)) / BigInt(winners) : 0n;
+    return STAKE_LADDER.includes(amount) && Number(amount) <= ceiling && Number(amount) <= MAX_STAKE_COINS;
 }
 
 export function maskOf(seats: readonly number[])
@@ -132,3 +121,38 @@ export function seatsOfMask(mask: number)
 
     return seats;
 }
+
+/** Kept for the forecast markets, which still settle in NURA. Not the vault's any more. */
+export const WEI_PER_NURA = 10n ** 18n;
+
+/** Kept for the forecast markets, which still settle in NURA. Not the vault's any more. */
+export function weiOf(text: string)
+{
+    if (!/^[0-9]{1,40}$/.test(text))
+    {
+        return null;
+    }
+
+    const wei = BigInt(text);
+    return wei > 0n ? wei : null;
+}
+
+/**
+ * Kept for the admin vault panel and the stake-rate UI, which still settle in NURA, and for the
+ * forecast markets' admin money: the fee band a vault may charge, the most it may hold, and the
+ * step a stake must keep to. They are not the coin vault's any more, and they go when the admin
+ * panel gets its coin version (per-game prize control instead of a fee).
+ */
+export const MIN_FEE_BPS = 100;
+
+/** The most a vault fee may be: 15%. */
+export const MAX_FEE_BPS = 1_500;
+
+/** The most NURA a vault may hold, as the admin panel names it. */
+export const MAX_STAKE_NURA = 10_000_000;
+
+/** The most NURA a vault may hold, in wei. */
+export const MAX_STAKE_WEI = BigInt(MAX_STAKE_NURA) * WEI_PER_NURA;
+
+/** The step a NURA stake must keep to: 0.0001 NURA. */
+export const STAKE_STEP_WEI = 10n ** 14n;

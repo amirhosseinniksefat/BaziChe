@@ -5,8 +5,7 @@
  * a decorated entity.
  */
 export {
-    reclaimInput,
-    stakeTerms,
+    stakeQuote,
     vaultAmountInput,
     vaultBreakInput,
     vaultGame,
@@ -16,39 +15,46 @@ export {
     vaultTermsInput
 } from './vault.schema.ts';
 export {
-    type StakeTerms,
+    type StakeQuote,
     type VaultGame,
     type VaultGames,
     type VaultPort,
     type VaultState
 } from './vault.types.ts';
 export {
-    BPS,
     BREAK_DAYS,
     type BreakDays,
-    CONSENT_MS,
-    cutOf,
+    coinOf,
     ELIGIBILITIES,
     type Eligibility,
     eligibilityOf,
     ESCROW_STATES,
     type EscrowState,
-    feeFor,
     fitsVault,
-    LADDER_NURA,
+    GAME_PRIZE_PER_PLAYER,
+    houseOf,
+    LADDER_COINS,
     maskOf,
     MAX_FEE_BPS,
+    MAX_STAKE_COINS,
     MAX_STAKE_NURA,
     MAX_STAKE_WEI,
     MIN_FEE_BPS,
-    MIN_TABLE_STAKE_WEI,
+    MIN_TABLE_STAKE,
     onLadder,
     potOf,
+    prizeFor,
+    prizeOf,
+    prizeShareOf,
+    prizeTotalOf,
     seatsOfMask,
-    shareOf,
     STAKE_LADDER,
     STAKE_STEP_WEI,
-    type Standing,
+    type Standing as VaultStanding,
+    TABLE_ENTRY_FEE,
+    TABLE_PRIZE_MIN,
+    TABLE_PRIZE_PER_PLAYER,
     WEI_PER_NURA,
-    weiOf
+    weiOf,
+    winnerShareOf
 } from './vault.policy.ts';

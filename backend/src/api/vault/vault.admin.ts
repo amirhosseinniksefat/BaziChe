@@ -3,11 +3,20 @@ import type { DataSource } from 'typeorm';
 import { getAddress, isAddress, type Address } from 'viem';
 
 import type { Asked, Vault } from '../../core/chain/vault.ts';
+import { wireCall } from '../../core/chain/vault.ts';
 import { Escrow } from './entities/escrow.entity.ts';
 import type { AdminVault } from '../admin/admin.contract.ts';
 import { tableRefusal } from '../tables/index.ts';
 import { ESCROW_STATES, MAX_FEE_BPS, MAX_STAKE_WEI, MIN_FEE_BPS, weiOf, type EscrowState } from './vault.policy.ts';
-import { notAmount, notOpen, wireCall } from './vault.service.ts';
+
+/**
+ * The admin vault panel still settles on the chain — it builds transactions for a staff wallet
+ * to sign — so its "not open" and "not an amount" refusals and its wire-call builder live here,
+ * with the chain's wording, not in the coin service.
+ */
+const notOpen = () => tableRefusal('paid-off', 'Playing for NURA is not open here.');
+
+const notAmount = () => tableRefusal('paid-amount', 'That is not an amount of NURA.');
 
 const GAME_GAS = 1_100_000n;
 

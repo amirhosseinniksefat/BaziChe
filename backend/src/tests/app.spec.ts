@@ -366,7 +366,7 @@ describe('quick play', () =>
     });
 });
 
-describe('a table played for NURA', () =>
+describe('a table played for coins', () =>
 {
     const TABLE = '00000000-0000-4000-8000-00000000000a';
     const shown = {
@@ -385,19 +385,16 @@ describe('a table played for NURA', () =>
         status: 'playing',
         chairs: [],
         taken: 2,
-        stake: '10000000000000000000',
+        stake: '100',
         money: {
             state: 'settled',
-            feeBps: 500,
-            openTx: `0x${ 'a'.repeat(64) }`,
-            closeTx: `0x${ 'b'.repeat(64) }`,
             winners: [1],
             failed: 'StakeUnfunded',
             blame: 'omid.k'
         },
         createdAt: '2026-10-21T00:00:00.000Z'
     };
-    const terms = { typedData: '{"primaryType":"Stake"}', deadline: '2026-10-21T00:30:00.000Z' };
+    const quote = { stake: 100, prizePerPlayer: 150, balance: 1000 };
 
     const staking = (told: unknown[][]) => buildApp({
         db: fakeDb({ initialized: true }),
@@ -416,12 +413,12 @@ describe('a table played for NURA', () =>
                 stake: (...said: unknown[]) =>
                 {
                     told.push(['stake', ...said]);
-                    return Promise.resolve(terms);
+                    return Promise.resolve(quote);
                 },
                 quickStake: (...said: unknown[]) =>
                 {
                     told.push(['quickStake', ...said]);
-                    return Promise.resolve(terms);
+                    return Promise.resolve(quote);
                 },
                 setReady: (...said: unknown[]) =>
                 {
@@ -447,47 +444,47 @@ describe('a table played for NURA', () =>
         expect(await response.json()).toEqual(shown);
     });
 
-    it('hands the reader the stake to sign for the table they ask about', async () =>
+    it('hands the reader the quote for the table they ask about', async () =>
     {
         const told: unknown[][] = [];
         const response = await post(staking(told), `/tables/${ TABLE }/stake`);
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual(terms);
+        expect(await response.json()).toEqual(quote);
         expect(told).toEqual([['stake', 'somebody', TABLE]]);
     });
 
-    it('hands a searcher the stake to sign for what they look for, never reading the search as a table', async () =>
+    it('hands a searcher the quote for what they look for, never reading the search as a table', async () =>
     {
         const told: unknown[][] = [];
         const app = staking(told);
-        const response = await post(app, '/tables/quick/stake', { game: 'ludo', stake: '5000000000000000000' });
+        const response = await post(app, '/tables/quick/stake', { game: 'ludo', stake: '100' });
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual(terms);
+        expect(await response.json()).toEqual(quote);
 
-        for (const body of [{}, { game: 'ludo' }, { stake: '5' }, { game: 'ludo', stake: 5 }, { game: 'ludo', stake: '9'.repeat(41) }])
+        for (const body of [{}, { game: 'ludo' }, { stake: '100' }, { game: 'ludo', stake: 100 }, { game: 'ludo', stake: '9'.repeat(41) }])
         {
             expect((await post(app, '/tables/quick/stake', body)).status, JSON.stringify(body)).toBe(422);
         }
 
-        expect(told).toEqual([['quickStake', 'somebody', 'ludo', '5000000000000000000']]);
+        expect(told).toEqual([['quickStake', 'somebody', 'ludo', '100']]);
     });
 
-    it('passes a ready\'s signature on as it came, and refuses one that is not a bounded text', async () =>
+    it('passes a ready on as it came, and refuses one that is not a yes or no', async () =>
     {
         const told: unknown[][] = [];
         const app = staking(told);
 
-        expect((await post(app, `/tables/${ TABLE }/ready`, { ready: true, signature: '0xab' })).status).toBe(200);
+        expect((await post(app, `/tables/${ TABLE }/ready`, { ready: true })).status).toBe(200);
         expect((await post(app, `/tables/${ TABLE }/ready`, { ready: false })).status).toBe(200);
 
-        for (const body of [{ ready: true, signature: 5 }, { ready: true, signature: `0x${ 'a'.repeat(4095) }` }, { signature: '0xab' }])
+        for (const body of [{}, { ready: 'yes' }, { ready: 1 }, { signature: '0xab' }])
         {
             expect((await post(app, `/tables/${ TABLE }/ready`, body)).status, JSON.stringify(body).slice(0, 40)).toBe(422);
         }
 
-        expect(told).toEqual([['ready', 'somebody', TABLE, true, '0xab'], ['ready', 'somebody', TABLE, false, undefined]]);
+        expect(told).toEqual([['ready', 'somebody', TABLE, true], ['ready', 'somebody', TABLE, false]]);
     });
 });
 
@@ -1056,34 +1053,29 @@ describe('calls', () =>
 
 describe('the vault', () =>
 {
-    const VAULT = '0x5FbDB2315678afecb367f032d93F642f64180aa3';
     const open = {
         configured: true,
-        vault: VAULT,
-        chainId: 31337,
-        fee: 500,
-        games: { hokm: 700 },
-        maxStake: '1000000000000000000000',
-        reclaimAfter: 259200,
+        entry: 100,
+        prizePerPlayer: 150,
+        games: { hokm: 150 },
+        maxStake: 10000,
+        reclaimAfter: 0,
         paused: false,
-        ladder: ['1000000000000000000'],
+        ladder: ['100', '500', '2000', '10000'],
         may: 'yes',
-        balances: { address: VAULT, free: '1', locked: '0', wallet: '2' }
+        balances: { coins: 1000, locked: 200 }
     };
-    const call = { from: VAULT, to: VAULT, data: '0xd0e30db0', value: '0x5', chainId: 31337 };
     const played = {
         games: [{
             id: '00000000-0000-4000-8000-000000000001',
             game: 'ludo',
-            amount: '10000000000000000000',
-            feeBps: 500,
+            amount: 100,
+            prizePerPlayer: 150,
             seats: 2,
             seat: 1,
             state: 'settled',
             won: true,
-            share: '19000000000000000000',
-            openTx: `0x${ 'a'.repeat(64) }`,
-            closeTx: `0x${ 'b'.repeat(64) }`,
+            share: 150,
             at: '2026-10-21T00:00:00.000Z'
         }],
         cursor: '1792540800000000|00000000-0000-4000-8000-000000000001'
@@ -1095,11 +1087,11 @@ describe('the vault', () =>
         log: silent,
         ports: {
             identity: { principal: () => Promise.resolve(who) },
-            vault: Object.fromEntries(['state', 'accept', 'rest', 'deposit', 'withdraw', 'games', 'reclaim'].map((verb) => [verb, (...said: unknown[]) =>
+            vault: Object.fromEntries(['state', 'accept', 'rest', 'games'].map((verb) => [verb, (...said: unknown[]) =>
             {
                 told.push([verb, ...said]);
 
-                return Promise.resolve(verb === 'games' ? played : verb === 'deposit' || verb === 'withdraw' || verb === 'reclaim' ? call : state);
+                return Promise.resolve(verb === 'games' ? played : state);
             }]))
         } as unknown as Ports
     });
@@ -1111,7 +1103,7 @@ describe('the vault', () =>
             body: JSON.stringify(body)
         }));
 
-    it('is seven routes, and every one of them is for somebody signed in', async () =>
+    it('is four routes, and every one of them is for somebody signed in', async () =>
     {
         const told: unknown[][] = [];
         const app = vaultAs(told, null);
@@ -1119,21 +1111,15 @@ describe('the vault', () =>
 
         expect(Object.entries(manifest.vault).map(([name, route]) => `${ name } ${ route.method } ${ route.path }`).sort()).toEqual([
             'accept POST /vault/terms',
-            'deposit POST /vault/deposit',
             'games GET /vault/games',
-            'reclaim POST /vault/reclaim',
             'rest POST /vault/break',
-            'state GET /vault',
-            'withdraw POST /vault/withdraw'
+            'state GET /vault'
         ]);
 
         expect((await app.handle(new Request('http://local/api/vault'))).status).toBe(401);
         expect((await post(app, '/vault/terms', { adult: true })).status).toBe(401);
         expect((await post(app, '/vault/break', { days: 7 })).status).toBe(401);
-        expect((await post(app, '/vault/deposit', { amount: '5' })).status).toBe(401);
-        expect((await post(app, '/vault/withdraw', { amount: '5' })).status).toBe(401);
         expect((await app.handle(new Request('http://local/api/vault/games'))).status).toBe(401);
-        expect((await post(app, '/vault/reclaim', { id: 'x' })).status).toBe(401);
         expect(told).toEqual([]);
     });
 
@@ -1148,19 +1134,15 @@ describe('the vault', () =>
 
         expect(await (await post(app, '/vault/terms', { adult: true })).json()).toEqual(open);
         expect(await (await post(app, '/vault/break', { days: 30 })).json()).toEqual(open);
-        expect(await (await post(app, '/vault/deposit', { amount: '5' })).json()).toEqual(call);
-        expect(await (await post(app, '/vault/withdraw', { amount: '7' })).json()).toEqual(call);
 
         expect(told).toEqual([
             ['state', 'somebody'],
             ['accept', 'somebody'],
-            ['rest', 'somebody', 30],
-            ['deposit', 'somebody', '5'],
-            ['withdraw', 'somebody', '7']
+            ['rest', 'somebody', 30]
         ]);
     });
 
-    it('reads the reader their paid games from where the last page ended, and hands them a reclaim to send', async () =>
+    it('reads the reader their paid games from where the last page ended', async () =>
     {
         const told: unknown[][] = [];
         const app = vaultAs(told);
@@ -1170,25 +1152,14 @@ describe('the vault', () =>
         expect(await first.json()).toEqual(played);
 
         await app.handle(new Request(`http://local/api/vault/games?cursor=${ encodeURIComponent(played.cursor) }`));
-        expect(await (await post(app, '/vault/reclaim', { id: played.games[0].id })).json()).toEqual(call);
-        expect((await post(app, '/vault/reclaim', { id: 'x'.repeat(37) })).status).toBe(422);
 
         expect(told).toEqual([
             ['games', 'somebody', null],
-            ['games', 'somebody', played.cursor],
-            ['reclaim', 'somebody', played.games[0].id]
+            ['games', 'somebody', played.cursor]
         ]);
     });
 
-    it('answers a server with no vault in its own shape', async () =>
-    {
-        const response = await vaultAs([], undefined, { configured: false }).handle(new Request('http://local/api/vault'));
-
-        expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({ configured: false });
-    });
-
-    it('takes only a day, a week or a month of break, terms an adult confirmed, and an amount written as text, before the port hears of it', async () =>
+    it('takes only a day, a week or a month of break, and terms an adult confirmed, before the port hears of it', async () =>
     {
         const told: unknown[][] = [];
         const app = vaultAs(told);
@@ -1203,12 +1174,6 @@ describe('the vault', () =>
             expect((await post(app, '/vault/terms', body)).status, JSON.stringify(body)).toBe(422);
         }
 
-        for (const body of [{}, { amount: 5 }, { amount: '9'.repeat(41) }, { amount: `1${ String.fromCharCode(0) }` }])
-        {
-            expect((await post(app, '/vault/deposit', body)).status, JSON.stringify(body)).toBe(422);
-            expect((await post(app, '/vault/withdraw', body)).status, JSON.stringify(body)).toBe(422);
-        }
-
         expect(told).toEqual([]);
     });
 });
@@ -1220,21 +1185,16 @@ describe('the shop', () =>
         chosen: [{ slot: 'ludo.dice', item: 'dice.shiraz' }]
     };
 
-    const ORDER = { id: 'o-1', item: 'dice.shiraz', price: '12000000000000000000', state: 'quoted', deadline: '2026-10-27T10:30:00.000Z', at: '2026-10-27T10:00:00.000Z' };
-
-    const CALL = { from: '0x00000000000000000000000000000000A11ce001', to: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512', data: '0x', value: '0xa688906bd8b00000', chainId: 1020 };
-
-    const SENT = `0x${ 'AB'.repeat(32) }`;
+    const ORDER = { id: 'o-1', item: 'dice.shiraz', price: 12000, state: 'paid', at: '2026-10-27T10:00:00.000Z', paidAt: '2026-10-27T10:01:00.000Z' };
 
     const ANSWERS: Record<string, unknown> = {
         collection,
         choose: collection,
-        state: { open: true, chainId: 1020, items: [{ id: 'dice.shiraz', price: '12000000000000000000', sale: { price: '6000000000000000000', until: '2026-10-28T00:00:00.000Z' } }], featured: 'glow', may: 'yes' },
-        balance: { address: CALL.from, wallet: '5' },
-        purchase: { order: ORDER, call: CALL },
+        state: { open: true, items: [{ id: 'dice.shiraz', price: 12000, sale: { price: 6000, until: '2026-10-28T00:00:00.000Z' } }], featured: 'glow', may: 'yes' },
+        balance: { coins: 5 },
+        purchase: { order: ORDER },
         orders: { orders: [ORDER] },
-        one: ORDER,
-        sent: { ...ORDER, state: 'sent', hash: SENT.toLowerCase() }
+        one: ORDER
     };
 
     const shopAs = (told: unknown[][], who: unknown = { userId: 'somebody', handle: 'somebody', isMinor: false, sessionId: 'a-session' }, answers = ANSWERS) => buildApp({
@@ -1273,7 +1233,6 @@ describe('the shop', () =>
             'one GET /shop/orders/:id',
             'order POST /shop/orders',
             'orders GET /shop/orders',
-            'sent POST /shop/orders/:id/sent',
             'state GET /shop'
         ]);
 
@@ -1288,7 +1247,7 @@ describe('the shop', () =>
         expect(told).toEqual([]);
     });
 
-    it('orders a look, hands in its transaction and reads the orders and the wallet, telling the port who asked', async () =>
+    it('orders a look and reads the orders and the coins, telling the port who asked', async () =>
     {
         const told: unknown[][] = [];
         const app = shopAs(told);
@@ -1297,7 +1256,6 @@ describe('the shop', () =>
         expect(await read('/shop')).toEqual(ANSWERS.state);
         expect(await (await post(app, '/shop/orders', { item: 'dice.shiraz' })).json()).toEqual(ANSWERS.purchase);
         expect((await post(app, '/shop/orders', { item: 'back.glow', for: 'mina' })).status).toBe(200);
-        expect(await (await post(app, `/shop/orders/${ ORDER.id }/sent`, { hash: SENT })).json()).toEqual(ANSWERS.sent);
         expect(await read('/shop/orders?cursor=abc')).toEqual(ANSWERS.orders);
         expect(await read('/shop/orders')).toEqual(ANSWERS.orders);
         expect(await read(`/shop/orders/${ ORDER.id }`)).toEqual(ORDER);
@@ -1307,7 +1265,6 @@ describe('the shop', () =>
             ['state', 'somebody'],
             ['purchase', 'somebody', 'dice.shiraz', undefined],
             ['purchase', 'somebody', 'back.glow', 'mina'],
-            ['sent', 'somebody', ORDER.id, SENT],
             ['orders', 'somebody', 'abc'],
             ['orders', 'somebody', null],
             ['one', 'somebody', ORDER.id],
@@ -1323,15 +1280,15 @@ describe('the shop', () =>
         expect(await (await app.handle(new Request('http://local/api/shop'))).json()).toEqual({ ...(ANSWERS.state as object), free: true });
     });
 
-    it('says a shop that is turned off with its catalogue, and nothing that names a chain', async () =>
+    it('says the shop with its catalogue in coins, and nothing that names a chain', async () =>
     {
-        const catalogue = { items: [{ id: 'dice.glow', price: '5000000000000000000' }], featured: 'glow', may: 'yes' };
-        const app = shopAs([], undefined, { ...ANSWERS, state: { open: false, chainId: 1020, ...catalogue } });
+        const catalogue = { items: [{ id: 'dice.glow', price: 5000 }], featured: 'glow', may: 'yes' };
+        const app = shopAs([], undefined, { ...ANSWERS, state: { open: true, ...catalogue } });
 
-        expect(await (await app.handle(new Request('http://local/api/shop'))).json()).toEqual({ open: false, ...catalogue });
+        expect(await (await app.handle(new Request('http://local/api/shop'))).json()).toEqual({ open: true, ...catalogue });
     });
 
-    it('refuses what is no order and no transaction before the port is asked', async () =>
+    it('refuses what is no order before the port is asked', async () =>
     {
         const told: unknown[][] = [];
         const app = shopAs(told);
@@ -1340,11 +1297,6 @@ describe('the shop', () =>
         for (const body of [{}, { item: 'd'.repeat(41) }, { item: 5 }, { item: 'dice.shiraz', for: 'm'.repeat(41) }, { item: `dice.${ nul }` }])
         {
             expect((await post(app, '/shop/orders', body)).status, JSON.stringify(body)).toBe(422);
-        }
-
-        for (const body of [{}, { hash: 'nope' }, { hash: `0x${ 'ab'.repeat(31) }` }, { hash: `0x${ 'zz'.repeat(32) }` }, { hash: `${ SENT }ab` }])
-        {
-            expect((await post(app, `/shop/orders/${ ORDER.id }/sent`, body)).status, JSON.stringify(body)).toBe(422);
         }
 
         expect(told).toEqual([]);
@@ -1385,6 +1337,9 @@ describe('the shop', () =>
         const page = { theme: 'theme.shiraz', effect: 'effect.glow' };
         const joinedAt = '2026-10-01T00:00:00.000Z';
         const dana = { id: 'dana.w', handle: 'dana.w', displayName: 'Dana', bio: 'Plays Ludo', hue: 40, isMinor: false, ...listed };
+        // The account the sign-in read answers with carries the verification flags the person
+        // shape other reads draw does not: the wire strips them there, so they are not in `dana`.
+        const account = { ...dana, emailVerified: true, phoneVerified: false };
         const face = { handle: 'dana.w', displayName: 'Dana', bio: 'Plays Ludo', hue: 40, ...listed };
         const standings = [{ handle: 'dana.w', person: { handle: 'dana.w', displayName: 'Dana', hue: 40, ...listed }, rating: 1250, played: 9, won: 3, xp: 400, rank: 1 }];
         const app = buildApp({
@@ -1394,7 +1349,7 @@ describe('the shop', () =>
             ports: {
                 identity: {
                     principal: () => Promise.resolve({ userId: 'somebody', handle: 'dana.w', isMinor: false, sessionId: 'a-session' }),
-                    me: () => Promise.resolve({ ...dana, joinedAt, ...page })
+                    me: () => Promise.resolve({ ...account, joinedAt, ...page })
                 },
                 social: {
                     graph: () => Promise.resolve({ friends: [dana], incoming: [], outgoing: [], blocked: [], mutes: [] }),
@@ -1408,7 +1363,7 @@ describe('the shop', () =>
         });
         const read = async (path: string) => await (await app.handle(new Request(`http://local/api${ path }`))).json();
 
-        expect(await read('/auth/me')).toEqual({ account: { ...dana, joinedAt, ...page } });
+        expect(await read('/auth/me')).toEqual({ account: { ...account, joinedAt, ...page } });
         expect(await read('/social')).toEqual({ friends: [dana], incoming: [], outgoing: [], blocked: [], mutes: [] });
         expect(await read('/social/people')).toEqual({ people: [dana] });
         expect(await read('/social/names?handles=dana.w')).toEqual({ people: [dana] });
@@ -2024,8 +1979,8 @@ describe('the owner\'s view of the vault', () =>
     {
         const told: unknown[][] = [];
         const app = owned(told, null);
-        const price = { price: '7000000000000000000', reason: 'Seven for the launch' };
-        const sale = { sale: { price: '5000000000000000000', hours: 72 }, reason: 'A weekend sale' };
+        const price = { price: 7000, reason: 'Seven for the launch' };
+        const sale = { sale: { price: 5000, hours: 72 }, reason: 'A weekend sale' };
         const ended = { sale: false, reason: 'The weekend is over' };
         const status = { status: 'hidden', reason: 'Off the shelf for now' };
         const featured = { collection: 'jade', reason: 'Jade for the new year' };
@@ -2058,12 +2013,11 @@ describe('the owner\'s view of the vault', () =>
 
         for (const bad of [
             { price: '0', reason: price.reason },
-            { price: '07', reason: price.reason },
-            { price: '1.5', reason: price.reason },
+            { price: 0, reason: price.reason },
+            { price: 1.5, reason: price.reason },
             { price: '1'.repeat(25), reason: price.reason },
-            { price: 7, reason: price.reason },
             { sale: { price: '5', hours: 2 }, reason: sale.reason },
-            { sale: { price: '0', hours: 24 }, reason: sale.reason },
+            { sale: { price: 0, hours: 24 }, reason: sale.reason },
             { sale: true, reason: sale.reason },
             { status: 'gone', reason: status.reason },
             { price: price.price, reason: 'ok' },
@@ -2083,20 +2037,19 @@ describe('the owner\'s view of the vault', () =>
 
     it('sends the shop and its orders as the wire declares them, and nothing the port added', async () =>
     {
-        const item = { id: 'dice.glow', price: '7', listed: '12', sale: { price: '5', until: '2026-10-30T09:00:00.000Z' }, status: 'on-sale', sold: 3 };
+        const item = { id: 'dice.glow', price: 7, listed: 12, sale: { price: 5, until: '2026-10-30T09:00:00.000Z' }, status: 'on-sale', sold: 3 };
         const order = {
             id: 'o-1',
             item: 'dice.glow',
-            price: '7',
+            price: 7,
             state: 'paid',
             buyer: { handle: 'sara.k', displayName: 'Sara', hue: 20 },
             for: { handle: 'mina', displayName: 'Mina', hue: 40 },
             at: '2026-10-29T09:00:00.000Z',
             paidAt: '2026-10-29T09:01:00.000Z',
-            hash: `0x${ 'ab'.repeat(32) }`,
             delivered: true
         };
-        const shop = await sent(owned([], { featured: 'jade', items: [{ ...item, salePrice: '5' }], secret: 'x' }), '/shop');
+        const shop = await sent(owned([], { featured: 'jade', items: [{ ...item, salePrice: 5 }], secret: 'x' }), '/shop');
         const orders = await sent(owned([], { rows: [{ ...order, buyerId: 'a-uuid', buyer: { ...order.buyer, id: 'a-uuid' } }], cursor: 'c' }), '/shop/orders');
 
         expect(await shop.json()).toEqual({ featured: 'jade', items: [item] });
@@ -2122,23 +2075,18 @@ describe('checking a game played for NURA', () =>
         randomness: { protocol: 'stake-v2', matchId: 'a-match', lastRev: 2, voided: true },
         game: 'ludo',
         seats: [0, 1],
-        chainId: 31337,
-        vault: `0x${ '12'.repeat(20) }`,
-        amount: '10000000000000000000',
-        feeBps: 500,
+        amount: 100,
+        prizePerPlayer: 150,
         state: 'settled',
         players: [{
             seat: 0,
             who: 'dana',
-            address: `0x${ 'ab'.repeat(20) }`,
             commit: `0x${ '01'.repeat(32) }`,
             secret: `0x${ '02'.repeat(32) }`,
             nonce: `0x${ '03'.repeat(32) }`,
-            deadline: 1_900_000_000,
-            signature: `0x${ '04'.repeat(65) }`
+            deadline: 1_900_000_000
         }],
-        actions: [{ rev: 1, seat: -1, kind: 'open', payload: '{}', events: '[]', randomness: 'null' }],
-        openTx: `0x${ 'ab'.repeat(32) }`
+        actions: [{ rev: 1, seat: -1, kind: 'open', payload: '{}', events: '[]', randomness: 'null' }]
     };
 
     const checkedAs = (told: unknown[][], answer: unknown = proof) => buildApp({
@@ -2527,7 +2475,7 @@ describe.each([
 
 describe('who is signed in, asked by the browser', () =>
 {
-    const DANA = { id: 'dana.w', handle: 'dana.w', displayName: 'Dana', bio: '', hue: 40, isMinor: false, joinedAt: '2026-10-01T00:00:00.000Z' };
+    const DANA = { id: 'dana.w', handle: 'dana.w', displayName: 'Dana', bio: '', hue: 40, isMinor: false, emailVerified: true, phoneVerified: false, joinedAt: '2026-10-01T00:00:00.000Z' };
     const appAs = (signedIn: boolean, ended: 'revoked' | null) => buildApp({
         db: fakeDb({ initialized: true }),
         config,

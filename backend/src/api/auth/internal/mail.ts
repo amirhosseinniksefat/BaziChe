@@ -207,7 +207,9 @@ class SmtpConversation
 
         if (reply.code !== expect)
         {
-            throw new Error(`SMTP ${ command.split(' ')[0] } failed: ${ reply.code } ${ reply.text }`);
+            // Never include the command text: the AUTH step sends the password as base64,
+            // and it must not end up in the logs.
+            throw new Error(`SMTP command failed: ${ reply.code } ${ reply.text }`);
         }
     }
 
@@ -299,6 +301,21 @@ function messageFor(to: string, code: string, from: string): string
     ].join('\r\n').replace(/^\./gm, '..') + '\r\n.\r\n';
 }
 
+/** One-line error detail for the log: name, Node error code when present, and message. */
+function smtpErrorDetail(error: unknown): string
+{
+    if (error instanceof Error)
+    {
+        const code = 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+            ? ` (${ (error as { code: string }).code })`
+            : '';
+
+        return `${ error.name }${ code }: ${ error.message }`;
+    }
+
+    return String(error);
+}
+
 /**
  * The SMTP sender: connects, says hello, upgrades to TLS (STARTTLS, or implicit TLS on
  * port 465), signs in with the account, and sends the code as one message. A failure is
@@ -345,7 +362,7 @@ export function smtpMail(config: SmtpConfig): MailPort
             catch (error)
             {
                 // eslint-disable-next-line no-console
-                console.error(`[mail:smtp] could not send code to ${ email }: ${ error instanceof Error ? error.message : String(error) }`);
+                console.error(`[mail:smtp] could not send code to ${ email }: ${ smtpErrorDetail(error) }`);
 
                 if (conversation !== null)
                 {

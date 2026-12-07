@@ -42,10 +42,7 @@ export function startHub({ config, log, ports, monitor }: HubStart)
     const chat = createChatService(dataSource, social, createFranking(config.secret));
     const identity = createIdentityService(dataSource, {
         origin: config.origin,
-        chainId: config.chainId,
-        rpcUrl: config.rpcUrl,
-        sessionTtlSeconds: SESSION_TTL_SECONDS,
-        vault: config.vaultAddress
+        sessionTtlSeconds: SESSION_TTL_SECONDS
     });
 
     /** One person's comings and goings in a call's room are written in the order they happened. */

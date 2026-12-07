@@ -278,27 +278,27 @@ export function startJobs({ ports, chat, monitor, ops, log }: JobsStart)
         })
         .catch((error: unknown) => log.error('market sweep failed', { error })));
 
-    const diamondsTold = new Map<string, string>();
+    const coinsTold = new Map<string, string>();
 
-    // Diamonds bought with money: card payments nobody came back from are asked about, stale ones
-    // given up on, and paid ones credited from the treasury. Every 15 s, not 3: Zarinpal is asked
-    // over the internet about each waiting card payment, and a buyer waits on a receipt anyway.
-    const stopDiamonds = repeating(15_000, 15_000, () => ports.jobs.sweepDiamonds(10_000)
+    // Coins bought with money: orders nobody came back from are asked about, stale ones
+    // given up on, and paid ones credited to their buyer. Every 15 s, not 3: a store is asked
+    // over the internet about each waiting order, and a buyer waits on a receipt anyway.
+    const stopCoins = repeating(15_000, 15_000, () => ports.jobs.sweepCoins(10_000)
         .then(({ faults, ...moved }) =>
         {
-            monitor.passed('diamonds', { faults: faults.map((one) => one.order) });
+            monitor.passed('coins', { faults: faults.map((one) => one.order) });
 
             if (Object.values(moved).some((count) => count > 0))
             {
-                log.info('diamond orders moved', moved);
+                log.info('coin orders moved', moved);
             }
 
-            for (const [order, error] of newlyFailed(diamondsTold, new Map(faults.map((one) => [one.order, one.error])), (said) => said))
+            for (const [order, error] of newlyFailed(coinsTold, new Map(faults.map((one) => [one.order, one.error])), (said) => said))
             {
-                log.warn('diamond order step failed', { order, error });
+                log.warn('coin order step failed', { order, error });
             }
         })
-        .catch((error: unknown) => log.error('diamond sweep failed', { error })));
+        .catch((error: unknown) => log.error('coin sweep failed', { error })));
 
     const reconcileTold = new Map<string, string>();
 
@@ -336,7 +336,7 @@ export function startJobs({ ports, chat, monitor, ops, log }: JobsStart)
             stopShop();
             stopDonations();
             stopMarkets();
-            stopDiamonds();
+            stopCoins();
             stopReconcile();
             stopSampling();
         }

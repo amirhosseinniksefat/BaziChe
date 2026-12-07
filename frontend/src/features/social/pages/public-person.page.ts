@@ -1,4 +1,4 @@
-import { createResource, untrack, useHead, useNavigate, useParams, type MountNode, onMount, createMemo, createSignal, h, Show, componentScope } from 'azerothjs';
+import { createResource, untrack, useHead, useNavigate, useParams, onMount, createMemo, h, Show, componentScope } from 'azerothjs';
 
 import '../../../shared/icons/all.ts';
 import { ApiError, client } from '../../../shared/api/api.ts';
@@ -72,22 +72,9 @@ export default function PublicPersonPage()
             { label: locale.t('profile.stat.wins'), value: (heldNow?.games ?? []).reduce((sum, one) => sum + one.won, 0) },
             { label: locale.t('profile.stat.achievements'), value: (heldNow?.achievements.scopes ?? []).reduce((total, one) => total + one.earned, 0) }
         ]; });
-        let Chooser: ((props: { close: () => void; navigate: (to: string) => void }) => MountNode) | null = null;
-        const [chooserOpen, setChooserOpen] = createSignal(false);
-        const [chooserLoaded, setChooserLoaded] = createSignal(false);
-        const enter = () =>
-        {
-            setChooserOpen.set(true);
-            if (chooserLoaded())
-            {
-                return;
-            }
-            void import('../../account/components/connect-dialog.component.ts').then((module) =>
-            {
-                Chooser = module.default;
-                setChooserLoaded.set(true);
-            });
-        };
+        // A signed-out visitor signs in with a username and password now — there is no wallet
+        // way in any more — so the entry is the onboarding page, back here afterwards.
+        const enter = () => navigate(`/?next=${ encodeURIComponent(`/app/people/${ encodeURIComponent(opened) }`) }`);
 
         return h('div',
             {
@@ -113,7 +100,7 @@ export default function PublicPersonPage()
                         icon: 'me',
                         heading: true,
                         get title() { return locale.t('person.notFound'); },
-                        get action() { return locale.t('nav.connect'); },
+                        get action() { return locale.t('auth.signIn.title'); },
                         get onAction() { return enter; },
                         class: 'py-12'
                     })
@@ -139,10 +126,9 @@ export default function PublicPersonPage()
                                 ),
                                 Button({
                                     variant: 'primary',
-                                    leading: 'wallet',
                                     class: 'self-start',
                                     get onClick() { return enter; },
-                                    children: () => locale.t('wallet.connect')
+                                    children: () => locale.t('auth.signIn.title')
                                 })
                             ]
                         }),
@@ -152,13 +138,6 @@ export default function PublicPersonPage()
                             signedOut: true
                         })
                     )
-                }),
-                Show({
-                    get when() { return chooserOpen() && chooserLoaded(); },
-                    children: () => Chooser!({
-                        close: () => setChooserOpen.set(false),
-                        navigate: () => navigate(`/app/people/${ encodeURIComponent(opened) }`, { replace: true })
-                    })
                 })
             ),
             SiteFooter(),

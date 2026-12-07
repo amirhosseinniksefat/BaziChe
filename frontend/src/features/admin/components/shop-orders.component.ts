@@ -6,7 +6,6 @@ import type { OrderState } from '../../../../../backend/src/contract.ts';
 import type { AdminShopOrders } from '../../../../../backend/src/contract.ts';
 import { client } from '../../../shared/api/api.ts';
 import { attempt } from '../../../shared/lib/attempt.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { ownerSends } from '../../calls/lib/owner-call.ts';
 import { useAddress } from '../../../shared/lib/page-param.ts';
 import { runtime } from '../../../shared/lib/runtime.ts';
@@ -47,7 +46,7 @@ interface Tail
 }
 
 /** The states in the order the staff look for them: what was paid first, what ran out last. */
-export const STATE_CHIPS = ['paid', 'undelivered', 'sent', 'quoted', 'failed', 'refunded', 'expired'] as const satisfies readonly Chip[];
+export const STATE_CHIPS = ['paid', 'undelivered', 'failed', 'refunded'] as const satisfies readonly Chip[];
 
 const stateOf = (chip: Chip) => (chip === 'undelivered' ? { state: 'paid' as const, delivered: 'no' as const } : { state: chip });
 
@@ -114,7 +113,6 @@ export default function ShopOrders()
         const filtered = createMemo(() => state() !== null || person() !== '' || item() !== '');
         const none = createMemo(() => page() !== null && rows().length === 0 && !filtered());
         const noneFound = createMemo(() => page() !== null && rows().length === 0 && filtered());
-        const chainId = createMemo(() => page()?.chainId ?? null);
         const only = createMemo(() => item() !== '');
         const onlyWords = createMemo(() =>
         {
@@ -149,10 +147,10 @@ export default function ShopOrders()
             address.write({ state: '', person: '', item: '' });
         };
 
-        /** A paid order's price asked back of NuraChain: the owner's wallet sends it, and the order worker takes back what it delivered. */
+        /** A paid order's price given back in coins: the coins are returned, and the order worker takes back what it delivered. */
         const refund = async (order: AdminShopOrder) =>
         {
-            const said = { amount: locale.n(nuraOf(order.price), { maximumFractionDigits: 4 }), buyer: order.buyer.handle };
+            const said = { amount: locale.n(order.price), buyer: order.buyer.handle };
             const typed = kept.get(order.id);
             const reason = await overlay.open(
                 ReasonSheet,
@@ -187,7 +185,7 @@ export default function ShopOrders()
             toasts.show({ kind: 'success', text: locale.t('admin.shop.refund.done', said) });
         };
 
-        /** An order NuraChain has refunded is drawn so at once: the order worker writes it down at its next beat. */
+        /** An order refunded in coins is drawn so at once: the order worker writes it down at its next beat. */
         const shown = (order: AdminShopOrder): AdminShopOrder => (order.state === 'paid' && landed().includes(order.id) ? { ...order, state: 'refunded' } : order);
 
         const older = async () =>
@@ -304,7 +302,6 @@ export default function ShopOrders()
                                 children: (row) => h('li', {},
                                     ShopOrderRow({
                                         get order() { return shown(row()); },
-                                        get chainId() { return chainId(); },
                                         get mayRefund() { return owner(); },
                                         get busy() { return vaults.busy(); },
                                         onRefund: () => void refund(row())

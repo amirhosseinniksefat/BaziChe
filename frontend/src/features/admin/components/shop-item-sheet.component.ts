@@ -3,7 +3,6 @@ import { untrack, createSignal, createMemo, h, Show, componentScope } from 'azer
 import { SALE_HOURS, type SaleHours } from '../../../../../backend/src/contract.ts';
 import { SHOP_ITEM_STATUSES, type ShopItemStatus } from '../../../../../backend/src/contract.ts';
 import { focusFirstInvalid } from '../../../shared/lib/form.ts';
-import { nuraOf, parseNura, typedNura } from '../../wallet/lib/nura.ts';
 import type { MessageKey } from '../../../locales/en.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import type { OverlayProps } from '../../../shared/stores/overlay.store.ts';
@@ -15,7 +14,7 @@ import Select from '../../../shared/ui/select.ts';
 import TextArea from '../../../shared/ui/text-area.ts';
 import { STATUS_WORDS, type AdminShopItem } from './shop-item-row.component.ts';
 
-export type ShopChange = { price: string } | { sale: { price: string; hours: SaleHours } } | { sale: false } | { status: ShopItemStatus };
+export type ShopChange = { price: number } | { sale: { price: number; hours: SaleHours } } | { sale: false } | { status: ShopItemStatus };
 
 export interface ShopAsk
 {
@@ -29,11 +28,8 @@ const PARTS = ['price', 'sale', 'status'] as const;
 
 const REASON_MIN = 3;
 
-/** A price is written to four places at most, as every NURA figure here is said. */
-const PLACE = 10n ** 14n;
-
-/** Under a million NURA, as the wire takes it. */
-const MOST = 10n ** 24n;
+/** Under a million coins, as the wire takes it. */
+const MOST = 1_000_000;
 
 const STATUS_LEADS: Record<ShopItemStatus, MessageKey> = {
     'on-sale': 'admin.shop.sheet.statusLead.on-sale',
@@ -63,11 +59,11 @@ const partOf = (change: ShopChange | undefined): Part =>
     return change.sale === false ? 'end' : 'sale';
 };
 
-const weiOf = (typed: string) =>
+const coinsOf = (typed: string) =>
 {
-    const wei = parseNura(typed);
+    const coins = Number(typed.trim());
 
-    return wei === null || wei % PLACE !== 0n || wei >= MOST ? null : wei;
+    return Number.isInteger(coins) && coins >= 1 && coins < MOST ? coins : null;
 };
 
 export default function ShopItemSheet(props: OverlayProps & { item: AdminShopItem; name: string; initial?: ShopAsk })
@@ -79,8 +75,8 @@ export default function ShopItemSheet(props: OverlayProps & { item: AdminShopIte
         const held = untrack(() => props.item);
         const sale = first !== undefined && 'sale' in first && first.sale !== false ? first.sale : null;
         const [part, setPart] = createSignal(partOf(first));
-        const [priceTyped, setPriceTyped] = createSignal(first !== undefined && 'price' in first ? typedNura(BigInt(first.price)) : '');
-        const [saleTyped, setSaleTyped] = createSignal(sale === null ? '' : typedNura(BigInt(sale.price)));
+        const [priceTyped, setPriceTyped] = createSignal(first !== undefined && 'price' in first ? String(first.price) : '');
+        const [saleTyped, setSaleTyped] = createSignal(sale === null ? '' : String(sale.price));
         const [hours, setHours] = createSignal((sale?.hours ?? 24) as SaleHours);
         const [status, setStatus] = createSignal((first !== undefined && 'status' in first ? first.status : held.status) as ShopItemStatus);
         const [why, setWhy] = createSignal(untrack(() => props.initial?.reason ?? ''));
@@ -88,7 +84,7 @@ export default function ShopItemSheet(props: OverlayProps & { item: AdminShopIte
         const [whyTold, setWhyTold] = createSignal(null as string | null);
         let sheet: HTMLElement | null = null;
 
-        const amount = (wei: string | bigint) => locale.n(nuraOf(wei), { maximumFractionDigits: 4 });
+        const amount = (coins: number) => locale.n(coins);
         const running = createMemo(() => props.item.sale ?? null);
         const runs = createMemo(() => running() !== null);
         const shown = createMemo(() =>
@@ -174,26 +170,26 @@ export default function ShopItemSheet(props: OverlayProps & { item: AdminShopIte
 
             if (part() === 'sale')
             {
-                const wei = weiOf(saleTyped());
+                const coins = coinsOf(saleTyped());
 
-                setTold.set(wei === null
+                setTold.set(coins === null
                     ? locale.t('admin.shop.sheet.saleBad')
-                    : wei < BigInt(props.item.price) ? null : locale.t('admin.shop.sheet.saleOver', { price: amount(props.item.price) }));
+                    : coins < props.item.price ? null : locale.t('admin.shop.sheet.saleOver', { price: amount(props.item.price) }));
 
-                return wei === null || told() !== null ? null : { sale: { price: wei.toString(), hours: hours() } };
+                return coins === null || told() !== null ? null : { sale: { price: coins, hours: hours() } };
             }
 
-            const wei = weiOf(priceTyped());
+            const coins = coinsOf(priceTyped());
 
-            if (wei === null || wei.toString() === props.item.price)
+            if (coins === null || coins === props.item.price)
             {
-                setTold.set(locale.t(wei === null ? 'admin.shop.sheet.priceBad' : 'admin.shop.sheet.priceSame'));
+                setTold.set(locale.t(coins === null ? 'admin.shop.sheet.priceBad' : 'admin.shop.sheet.priceSame'));
                 return null;
             }
 
-            setTold.set(running() !== null && wei <= BigInt(running()!.price) ? locale.t('admin.shop.sheet.priceUnder', { sale: amount(running()!.price) }) : null);
+            setTold.set(running() !== null && coins <= running()!.price ? locale.t('admin.shop.sheet.priceUnder', { sale: amount(running()!.price) }) : null);
 
-            return told() === null ? { price: wei.toString() } : null;
+            return told() === null ? { price: coins } : null;
         };
 
         const send = () =>

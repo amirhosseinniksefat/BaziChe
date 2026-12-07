@@ -2,7 +2,6 @@ import { createMemo, h, Show, componentScope } from 'azerothjs';
 
 import type { OrderState } from '../../../../../backend/src/contract.ts';
 import type { AdminShopOrders } from '../../../../../backend/src/contract.ts';
-import { explorerTx, nuraOf } from '../../wallet/lib/nura.ts';
 import { itemName, ORDER_TONES } from '../../shop/lib/shop.ts';
 import { handleParts } from '../lib/staff-words.ts';
 import type { MessageKey } from '../../../locales/en.ts';
@@ -17,15 +16,12 @@ export type AdminShopOrder = AdminShopOrders['rows'][number];
 export const ORDER_COLUMNS = '@2xl:grid-cols-[3rem_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.2fr)]';
 
 export const ORDER_WORDS: Record<OrderState, MessageKey> = {
-    quoted: 'admin.shop.orders.state.quoted',
-    sent: 'admin.shop.orders.state.sent',
     paid: 'admin.shop.orders.state.paid',
-    expired: 'admin.shop.orders.state.expired',
     failed: 'admin.shop.orders.state.failed',
     refunded: 'admin.shop.orders.state.refunded'
 };
 
-export default function ShopOrderRow(props: { order: AdminShopOrder; chainId: number | null; mayRefund: boolean; busy: boolean; onRefund: () => void })
+export default function ShopOrderRow(props: { order: AdminShopOrder; mayRefund: boolean; busy: boolean; onRefund: () => void })
 {
     return componentScope(() =>
     {
@@ -35,16 +31,13 @@ export default function ShopOrderRow(props: { order: AdminShopOrder; chainId: nu
         const who = createMemo(() => gift()
             ? handleParts(locale.t('admin.shop.order.gift', { buyer: '{buyer}', for: '{for}' }), { buyer: props.order.buyer.handle, for: props.order.for?.handle ?? '' })
             : [{ at: 0, text: props.order.buyer.handle, handle: true }]);
-        const price = createMemo(() => locale.n(nuraOf(props.order.price), { maximumFractionDigits: 4 }));
+        const price = createMemo(() => locale.n(props.order.price));
         const state = createMemo(() => locale.t(ORDER_WORDS[props.order.state]));
         const tone = createMemo(() => ORDER_TONES[props.order.state]);
         const nothing = createMemo(() => props.order.delivered === false);
         const failure = createMemo(() => props.order.failure ?? '');
         const failed = createMemo(() => failure() !== '');
         const said = createMemo(() => handleParts(locale.t('admin.shop.order.said', { word: '{word}' }), { word: failure() }));
-        const link = createMemo(() => props.order.hash === undefined || props.chainId === null ? null : explorerTx(props.chainId, props.order.hash));
-        const linked = createMemo(() => link() !== null);
-        const href = createMemo(() => link() ?? '');
         const refundable = createMemo(() => props.mayRefund && props.order.state === 'paid');
         const asked = createMemo(() => props.order.state === 'paid' && props.order.refundAsked !== undefined);
         const askedAt = createMemo(() => props.order.refundAsked ?? '');
@@ -75,7 +68,7 @@ export default function ShopOrderRow(props: { order: AdminShopOrder; chainId: nu
                 h('p', { class: 'flex flex-wrap items-center gap-x-2 text-ui-xs @2xl:contents' },
                     h('span', { class: 'text-text @2xl:text-ui-sm', 'data-price': true },
                         h('span', { class: 'tally' }, () => price()),
-                        ' ', () => locale.plural('wallet.unit', nuraOf(props.order.price))
+                        ' ', () => locale.plural('wallet.unit', props.order.price)
                     ),
                     h('span', { class: 'text-faint @2xl:text-ui-sm', 'data-at': true },
                         When({ get at() { return props.order.at; } })
@@ -96,19 +89,6 @@ export default function ShopOrderRow(props: { order: AdminShopOrder; chainId: nu
                     get when() { return failed(); },
                     children: () => h('span', { class: 'text-ui-2xs text-faint', 'data-failure': true },
                         Said({ get parts() { return said(); } })
-                    )
-                }),
-                Show({
-                    get when() { return linked(); },
-                    children: () => h('a',
-                        {
-                            target: '_blank',
-                            rel: 'noopener noreferrer',
-                            class: 'text-ui-xs font-semibold text-accent underline-offset-2 hover:underline',
-                            'data-tx': true,
-                            href: () => href()
-                        },
-                        () => locale.t('admin.shop.order.tx')
                     )
                 }),
                 Show({

@@ -4,7 +4,6 @@ import { lookOf } from '../../../../../backend/src/contract.ts';
 import { REPRICE_LEAST, REPRICE_MOST, isRepricePercent, movedBy } from '../../../../../backend/src/contract.ts';
 import { client } from '../../../shared/api/api.ts';
 import { attempt } from '../../../shared/lib/attempt.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { whyStaffRefused } from '../lib/staff-words.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useOverlay } from '../../../shared/stores/overlay.store.ts';
@@ -19,7 +18,7 @@ import ReasonSheet from './reason-sheet.component.ts';
  * The sheet that asks for the reason says what it does to the looks' prices before anything moves;
  * bundles are priced again from their looks, and running sales move with them (`reprice.ts`).
  */
-export default function ShopReprice(props: { items: readonly { id: string; price: string }[]; onDone: () => Promise<void> })
+export default function ShopReprice(props: { items: readonly { id: string; price: number }[]; onDone: () => Promise<void> })
 {
     return componentScope(() =>
     {
@@ -27,7 +26,7 @@ export default function ShopReprice(props: { items: readonly { id: string; price
         const overlay = useOverlay();
         const [typed, setTyped] = createSignal('');
         const [told, setTold] = createSignal(null as string | null);
-        const whole = (wei: bigint) => locale.n(nuraOf(wei.toString()), { maximumFractionDigits: 0 });
+        const whole = (coins: number) => locale.n(coins, { maximumFractionDigits: 0 });
 
         const signed = (percent: number) => `${ percent > 0 ? '+' : '' }${ locale.n(percent) }%`;
 
@@ -41,9 +40,9 @@ export default function ShopReprice(props: { items: readonly { id: string; price
                 return;
             }
 
-            const looks = props.items.filter((one) => lookOf(one.id) !== undefined).map((one) => BigInt(one.price)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-            const cheapest = looks[0] ?? 0n;
-            const dearest = looks.at(-1) ?? 0n;
+            const looks = props.items.filter((one) => lookOf(one.id) !== undefined).map((one) => one.price).sort((a, b) => a - b);
+            const cheapest = looks[0] ?? 0;
+            const dearest = looks.at(-1) ?? 0;
 
             const reason = await overlay.open(
                 ReasonSheet,

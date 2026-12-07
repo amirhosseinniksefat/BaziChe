@@ -2,7 +2,6 @@ import { createMemo, h, Show, componentScope } from 'azerothjs';
 
 import type { ShopItemStatus } from '../../../../../backend/src/contract.ts';
 import type { AdminShop } from '../../../../../backend/src/contract.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { itemName } from '../../shop/lib/shop.ts';
 import type { MessageKey } from '../../../locales/en.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -33,7 +32,7 @@ export default function ShopItemRow(props: { item: AdminShopItem; onChange: () =
     {
         const locale = useLocale();
 
-        const amount = (wei: string) => locale.n(nuraOf(wei), { maximumFractionDigits: 4 });
+        const amount = (coins: number) => locale.n(coins);
         const name = createMemo(() => itemName(props.item.id, locale));
         const price = createMemo(() => amount(props.item.price));
         const moved = createMemo(() => props.item.price !== props.item.listed);
@@ -90,7 +89,7 @@ export default function ShopItemRow(props: { item: AdminShopItem; onChange: () =
                     h('span', { class: 'flex flex-col @2xl:text-ui-sm', 'data-price': true },
                         h('span', { class: 'text-text', 'data-now': true },
                             h('span', { class: 'tally' }, () => price()),
-                            ' ', () => locale.plural('wallet.unit', nuraOf(props.item.price))
+                            ' ', () => locale.plural('wallet.unit', props.item.price)
                         ),
                         h('span', { class: 'text-ui-2xs text-faint', 'data-listed': true, hidden: () => !moved() },
                             () => listed()

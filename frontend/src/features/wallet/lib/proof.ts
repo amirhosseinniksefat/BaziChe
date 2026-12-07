@@ -7,15 +7,18 @@ import { OPENING, bytesOf, hexOf, seedOf, stakeDraws, stakeMatchId } from '../..
 import type { Engine, ForfeitReason, Moment, TableConfig } from '../../../../../backend/src/contract.ts';
 import type { MatchPlay, MatchProof } from '../../../shared/api/api.ts';
 import { keccak, mac } from './fair.ts';
-import { addressFrom } from '../../../shared/crypto/signer.ts';
 
+/**
+ * What the checker says about one seat: who played it, the promise the server made for it
+ * (the hash of its secret), and whether the secret it later revealed keeps that promise.
+ * There is no signature to check any more: a coin stake is consented by the signed-in account
+ * pressing ready, not by a wallet signing it.
+ */
 export interface SeatCheck
 {
     seat: number;
     who: string;
-    address: string;
     commit: string;
-    signed: boolean;
     kept: boolean;
 }
 
@@ -36,47 +39,6 @@ export interface Checked
 }
 
 const ENGINES = new Map<string, Engine>([ludoEngine, hokmEngine, backgammonEngine, pokerEngine, chessEngine].map((engine) => [engine.id, engine as Engine]));
-
-const STAKE = 'Stake(address player,string game,uint256 amount,uint16 feeBps,bytes32 commit,bytes32 nonce,uint64 deadline)';
-
-const DOMAIN = 'EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)';
-
-const text = new TextEncoder();
-
-const hashOf = (words: string) => keccak(text.encode(words));
-
-const word = (value: bigint) => bytesOf(value.toString(16).padStart(64, '0'));
-
-const join = (...parts: Uint8Array[]) =>
-{
-    const joined = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
-    let at = 0;
-
-    for (const part of parts)
-    {
-        joined.set(part, at);
-        at += part.length;
-    }
-
-    return joined;
-};
-
-export function stakeDigest(proof: MatchProof, seat: MatchProof['players'][number])
-{
-    const domain = keccak(join(hashOf(DOMAIN), hashOf('ArcadeVault'), hashOf('1'), word(BigInt(proof.chainId)), word(BigInt(proof.vault))));
-    const stake = keccak(join(
-        hashOf(STAKE),
-        word(BigInt(seat.address)),
-        hashOf(proof.game),
-        word(BigInt(proof.amount)),
-        word(BigInt(proof.feeBps)),
-        bytesOf(seat.commit),
-        bytesOf(seat.nonce),
-        word(BigInt(seat.deadline))
-    ));
-
-    return keccak(join(new Uint8Array([0x19, 0x01]), domain, stake));
-}
 
 const canonical = (value: unknown): unknown =>
 {
@@ -167,13 +129,12 @@ export function check(proof: MatchProof, matchId?: string): Checked
         throw new Error('Randomness transcript belongs to a different match.');
     }
 
-    const seed = seedOf(keccak, proof.players.map((seat) => seat.secret), proof.players.map((seat) => seat.signature));
+    // The seed is the revealed secrets alone, in seat order — no signatures any more.
+    const seed = seedOf(keccak, proof.players.map((seat) => seat.secret), []);
     const seats = proof.players.map((seat) => ({
         seat: seat.seat,
         who: seat.who,
-        address: seat.address,
         commit: seat.commit,
-        signed: addressFrom(stakeDigest(proof, seat), seat.signature) === seat.address.toLowerCase(),
         kept: hexOf(keccak(bytesOf(seat.secret))) === seat.commit.toLowerCase()
     }));
 

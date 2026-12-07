@@ -13,9 +13,7 @@ export {
     shopOrderInput,
     shopOrders,
     shopOrdersQuery,
-    shopPaying,
     shopPurchase,
-    shopSentInput,
     shopState,
     tableLook
 } from './shop.schema.ts';
@@ -24,7 +22,6 @@ export {
     type ShopCollectionView,
     type ShopOrders,
     type ShopOrderView,
-    type ShopPaying,
     type ShopPort,
     type ShopPurchase,
     type ShopState
@@ -41,6 +38,7 @@ export {
     FEATURED_FIRST,
     fitsSlot,
     GAME_SLOTS,
+    gameKinds,
     isItemId,
     isSlot,
     type ItemId,
@@ -49,7 +47,6 @@ export {
     type LookId,
     lookOf,
     LOOKS,
-    NURA,
     PROFILE_SLOTS,
     SHOP_COLLECTIONS,
     SHOP_KINDS,

@@ -1,5 +1,5 @@
 import type { Infer } from '@azerothjs/schema';
-import type { shopCollection, shopState, shopOrder, shopPaying, shopPurchase, shopOrders, shopBalance } from './shop.schema.ts';
+import type { shopCollection, shopState, shopOrder, shopPurchase, shopOrders, shopBalance } from './shop.schema.ts';
 import type { ShopSlot } from './shop.catalogue.ts';
 
 export type ShopCollectionView = Infer<typeof shopCollection>;
@@ -7,8 +7,6 @@ export type ShopCollectionView = Infer<typeof shopCollection>;
 export type ShopState = Infer<typeof shopState>;
 
 export type ShopOrderView = Infer<typeof shopOrder>;
-
-export type ShopPaying = Infer<typeof shopPaying>;
 
 export type ShopPurchase = Infer<typeof shopPurchase>;
 
@@ -27,10 +25,10 @@ export interface ShopPort
     /** Whether the shop is open here, what is on sale at what price, the featured collection and whether the reader may buy. */
     state(me: string): Promise<ShopState>;
 
-    /** The NURA in the reader's wallet. */
+    /** The coins in the reader's balance. */
     balance(me: string): Promise<Infer<typeof shopBalance>>;
 
-    /** What Buy does: the free buyer's own look given at once, anybody else's purchase an order to pay. */
+    /** What Buy does: the free buyer's own look given at once, anybody else's purchase paid for in coins at once, and the paid order back. */
     purchase(me: string, item: string, recipient: string | undefined): Promise<ShopPurchase>;
 
     /** The reader's orders, newest first, fifty a page. */
@@ -38,7 +36,4 @@ export interface ShopPort
 
     /** One of the reader's orders; anything else is `shop-order`. */
     one(me: string, id: string): Promise<ShopOrderView>;
-
-    /** The transaction the reader's wallet sent for an order. */
-    sent(me: string, id: string, hash: string): Promise<ShopOrderView>;
 }

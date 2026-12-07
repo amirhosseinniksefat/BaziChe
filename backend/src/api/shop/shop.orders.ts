@@ -1,7 +1,6 @@
+import { HttpError } from '@azerothjs/http';
 import { In, type DataSource, type EntityManager } from 'typeorm';
-import { getAddress, zeroAddress, type Address, type Hex } from 'viem';
 
-import { itemOf, orderIdOf, type Quote, type ShopAsked, type ShopChain } from '../../core/chain/shop.ts';
 import { Friendship } from '../friends/index.ts';
 import { EquippedItem } from './entities/equipped-item.entity.ts';
 import { OwnedItem } from './entities/owned-item.entity.ts';
@@ -9,34 +8,13 @@ import { ShopCollection } from './entities/shop-collection.entity.ts';
 import { ShopItem } from './entities/shop-item.entity.ts';
 import { ShopOrder } from './entities/shop-order.entity.ts';
 import { User } from '../auth/index.ts';
+import type { CoinService } from '../coins/coins.service.ts';
 import { cursorOf, keyOf, keysetAfter, olderThan } from '../../core/lib/keyset.ts';
-import type { ShopOrderView, ShopPaying, ShopPurchase, ShopState } from './shop.types.ts';
-import { audited, AUDIT_PAGE, nothing, RECENT, type AuditAsk, type Finding } from '../reconcile/reconcile.contract.ts';
-import { orderVerdict, type OrderAfter, type Sold } from '../reconcile/index.ts';
-import { wireCall } from '../vault/index.ts';
+import type { ShopOrderView, ShopPurchase, ShopState } from './shop.types.ts';
 import { FEATURED_FIRST, SHOP_COLLECTIONS, bundleOf, bundlePriceFor, isItemId } from './shop.catalogue.ts';
 import type { OrderState, ShopItemStatus, ShopMay } from './shop.policy.ts';
 import { shopRefusal } from './shop.service.ts';
 import { notSystem } from '../system/system.contract.ts';
-
-/** How long a quote is good for: the shop takes it until then and never after. */
-const QUOTE_LIFE = `interval '30 minutes'`;
-
-/** An order asked for again is handed back only while it has this long left to be paid. */
-const REUSE_LEAST_S = 120;
-
-/** How long after its deadline an order the shop never sold is let go of: a block's clock can run ahead of this one. */
-const LAPSE = `interval '5 minutes'`;
-
-/**
- * A paid order the owner asked NuraChain to refund in the last day, by its id's column: the order worker
- * asks the shop about it at every pass, so the refund is seen the moment it is mined.
- */
-export const refundAsked = (order: string) =>
-    `exists (select 1 from staff_actions a where a.kind = 'shop-refund' and a.details ->> 'order' = ${ order }::text and a.created_at > now() - interval '1 day')`;
-
-/** How often an order nobody said they sent is asked about: the wallet may have sent it after its tab closed. */
-const UNSENT_EVERY_MS = 30_000;
 
 const PAGE = 50;
 
@@ -44,6 +22,13 @@ const PAGE = 50;
 const SWEEP_MOST = 200;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A paid order the owner asked to refund in the last day, by its id's column: the order worker
+ * looks at it at every pass, so the refund is seen the moment the staff ask for it.
+ */
+export const refundAsked = (order: string) =>
+    `exists (select 1 from staff_actions a where a.kind = 'shop-refund' and a.details ->> 'order' = ${ order }::text and a.created_at > now() - interval '1 day')`;
 
 export interface OrderHooks
 {
@@ -73,35 +58,14 @@ interface OrderRow
     recipient_id: string;
     recipient: string;
     item_id: string;
-    price: string;
-    buyer_address: string;
-    deadline: Date;
+    price: number;
     state: OrderState;
-    tx_hash: string | null;
     failure: string | null;
     delivered: boolean | null;
     created_at: Date;
     paid_at: Date | null;
-    left_s: number;
-    lapsed: boolean;
     at_key: string;
 }
-
-interface AuditRow extends OrderRow
-{
-    buyer: string;
-}
-
-/** An order the shop worker is still moving: priced, handed in, or refused by the chain while it can still be paid. */
-const IN_HAND = `(o.state in ('quoted', 'sent') or (o.state = 'failed' and o.deadline + ${ LAPSE } >= now()))`;
-
-/** The looks an item stands for: a look itself, or every look of a bundle. */
-const looksIn = (item: string): readonly string[] => bundleOf(item)?.looks ?? [item];
-
-const overlaps = (one: string, other: string) => looksIn(one).some((look) => looksIn(other).includes(look));
-
-const walletOf = (alias: string) =>
-    `(select w.address from wallets w where w.user_id = ${ alias }.id order by w.last_used_at desc nulls last limit 1)`;
 
 const orderQuery = (from: DataSource | EntityManager) => from.getRepository(ShopOrder)
     .createQueryBuilder('o')
@@ -111,17 +75,12 @@ const orderQuery = (from: DataSource | EntityManager) => from.getRepository(Shop
     .addSelect('o.recipient_id', 'recipient_id')
     .addSelect('r.handle::text', 'recipient')
     .addSelect('o.item_id', 'item_id')
-    .addSelect('o.price::text', 'price')
-    .addSelect('o.buyer_address', 'buyer_address')
-    .addSelect('o.deadline', 'deadline')
+    .addSelect('o.price', 'price')
     .addSelect('o.state', 'state')
-    .addSelect('o.tx_hash', 'tx_hash')
     .addSelect('o.failure', 'failure')
     .addSelect('o.delivered', 'delivered')
     .addSelect('o.created_at', 'created_at')
     .addSelect('o.paid_at', 'paid_at')
-    .addSelect('greatest(0, extract(epoch from o.deadline - now()))::int', 'left_s')
-    .addSelect(`o.deadline + ${ LAPSE } < now()`, 'lapsed')
     .addSelect(keyOf('o.created_at'), 'at_key');
 
 const asOrder = (row: OrderRow): ShopOrderView => ({
@@ -130,100 +89,52 @@ const asOrder = (row: OrderRow): ShopOrderView => ({
     ...(row.recipient_id === row.buyer_id ? {} : { for: row.recipient }),
     price: row.price,
     state: row.state,
-    deadline: new Date(row.deadline).toISOString(),
-    ...(row.tx_hash === null ? {} : { hash: row.tx_hash }),
     ...(row.failure === null ? {} : { failure: row.failure }),
     ...(row.delivered === null ? {} : { delivered: row.delivered }),
     at: new Date(row.created_at).toISOString(),
     ...(row.paid_at === null ? {} : { paidAt: new Date(row.paid_at).toISOString() })
 });
 
-/** The quote an order is, rebuilt from its row the same way every time, so it is signed the same way. */
-const quoteOf = (row: OrderRow): Quote => ({
-    order: orderIdOf(row.id),
-    buyer: getAddress(row.buyer_address),
-    item: itemOf(row.item_id),
-    price: BigInt(row.price),
-    // The contract's quote keeps a referrer slot; nobody is credited from a sale any more.
-    referrer: zeroAddress,
-    deadline: BigInt(Math.floor(new Date(row.deadline).getTime() / 1000))
-});
-
-const notOpen = () => shopRefusal('shop-off', 'The shop is not open here.');
-const notSelling = () => shopRefusal('shop-closed', 'The shop is not selling right now.');
 const noItem = () => shopRefusal('shop-item', 'Nothing by that name is for sale.');
 const ownedAlready = () => shopRefusal('shop-owned', 'That look is already theirs.');
-const pending = () => shopRefusal('shop-pending', 'An order for that look is already on its way.');
 const noFriend = () => shopRefusal('shop-friend', 'You can give a look only to a friend.');
 const noOrder = () => shopRefusal('shop-order', 'No order of yours by that name.');
-
-/** What the shop's refusal of a purchase means to whoever asked for it. */
-const refusalOf = (error: string, price: string) =>
-{
-    switch (error)
-    {
-        case 'InsufficientFunds':
-            return shopRefusal('shop-funds', 'Your wallet does not hold enough NURA for this.', { price });
-        case 'EnforcedPause':
-        case 'InvalidSignature':
-            return notSelling();
-        case 'OrderSold':
-            return pending();
-        default:
-            return shopRefusal('shop-refused', 'NuraChain would not take this payment.', { error });
-    }
-};
+const noFunds = () => shopRefusal('shop-funds', 'That costs more coins than this account holds.');
 
 /**
- * Orders: a look or a bundle priced for a buyer and a recipient (the buyer, or a friend), signed
- * as a quote the buyer pays to `ArcadeShop`, and delivered when the shop says it is sold. This
- * server never holds NURA and never takes the browser's word that something was paid: the worker
- * asks the shop about each order by its id.
+ * Orders: a look or a bundle priced in coins for a buyer and a recipient (the buyer, or a
+ * friend), paid for at once from the buyer's coin balance and delivered in the same transaction.
+ * There is no quote, no wallet, no chain and no waiting: the debit, the order row and the
+ * delivery either all commit together or none of them does, so a purchase can never take coins
+ * without giving the look, or give the look without taking the coins.
  */
-/** `owners` are the wallets that take any look for nothing: the owner the server's `.env` names. */
-export function createOrderService(db: DataSource, shop: ShopChain, hooks: OrderHooks, owners: () => readonly string[])
+/** `owners` are the user ids that take any look for nothing: the owner the server's `.env` names.
+ * Async because a user id is a uuid while the `.env` names wallet addresses: resolving one to the
+ * other reads the wallets table (see `core/compose/money.ts`). */
+export function createOrderService(db: DataSource, coins: CoinService, hooks: OrderHooks, owners: () => Promise<readonly string[]>)
 {
-    const freeFor = (address: string | null) => address !== null && owners().includes(address.toLowerCase());
-
-    /** When each order nobody said they sent was last asked about, in this process. */
-    const askedAt = new Map<string, number>();
+    const freeFor = async (userId: string) => (await owners()).includes(userId);
 
     const buyerOf = async (me: string) =>
     {
         const row = await db.getRepository(User)
             .createQueryBuilder('u')
             .select('u.is_minor', 'is_minor')
-            .addSelect(walletOf('u'), 'address')
             .where('u.id = :me', { me })
-            .getRawOne<{ is_minor: boolean; address: string | null }>();
-        const may: ShopMay = row === undefined || row.address === null ? 'shop-wallet' : row.is_minor ? 'shop-minor' : 'yes';
+            .getRawOne<{ is_minor: boolean }>();
+        const may: ShopMay = row === undefined || row.is_minor ? 'shop-minor' : 'yes';
 
-        return { may, address: row?.address === null || row?.address === undefined ? null : getAddress(row.address) };
+        return { may };
     };
 
     const mustBuy = async (me: string) =>
     {
-        if (!shop.configured)
-        {
-            throw notOpen();
-        }
-
-        return addressOf(await buyerOf(me));
-    };
-
-    const addressOf = (buyer: Awaited<ReturnType<typeof buyerOf>>) =>
-    {
-        if (buyer.may === 'shop-wallet' || buyer.address === null)
-        {
-            throw shopRefusal('shop-wallet', 'Buying a look needs a wallet account.');
-        }
+        const buyer = await buyerOf(me);
 
         if (buyer.may === 'shop-minor')
         {
             throw shopRefusal('shop-minor', 'Buying looks is for adults only.');
         }
-
-        return buyer.address;
     };
 
     /**
@@ -253,14 +164,14 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
     const priceFor = async (runner: EntityManager, item: string, recipientId: string) =>
     {
         const bundle = bundleOf(item);
-        const looks = looksIn(item);
+        const looks = bundle?.looks ?? [item];
         const rows = await runner.getRepository(ShopItem)
             .createQueryBuilder('s')
             .select('s.id', 'id')
             .addSelect('s.status', 'status')
-            .addSelect('(case when s.sale_until > now() then s.sale_price else s.price end)::text', 'price')
+            .addSelect('(case when s.sale_until > now() then s.sale_price else s.price end)', 'price')
             .where('s.id in (:...ids)', { ids: bundle === undefined ? [item] : [item, ...looks] })
-            .getRawMany<{ id: string; status: ShopItemStatus; price: string }>();
+            .getRawMany<{ id: string; status: ShopItemStatus; price: number }>();
         const byId = new Map(rows.map((row) => [row.id, row]));
         const asked = byId.get(item);
 
@@ -269,12 +180,13 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
             throw noItem();
         }
 
-        const owned = new Set((await runner.getRepository(OwnedItem).find({ select: { itemId: true }, where: { userId: recipientId, itemId: In(looks) } })).map((one) => one.itemId));
+        const lookIds: string[] = [...looks];
+        const owned = new Set((await runner.getRepository(OwnedItem).find({ select: { itemId: true }, where: { userId: recipientId, itemId: In(lookIds) } })).map((one) => one.itemId));
         const price = bundle === undefined
-            ? BigInt(asked.price)
-            : bundlePriceFor(BigInt(asked.price), looks.map((look) => ({ price: BigInt(byId.get(look)?.price ?? '0'), owned: owned.has(look) })));
+            ? asked.price
+            : bundlePriceFor(asked.price, looks.map((look) => ({ price: byId.get(look)?.price ?? 0, owned: owned.has(look) })));
 
-        if (looks.every((look) => owned.has(look)) || price <= 0n)
+        if (looks.every((look) => owned.has(look)) || price <= 0)
         {
             throw ownedAlready();
         }
@@ -283,65 +195,104 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
     };
 
     /**
-     * The order a purchase pays: the one the buyer already holds for this look and this recipient
-     * while it has time left, or a new one. One recipient's orders are written one at a time, and
-     * none is written while another that could still be paid holds any of the same looks, so a look
-     * is never sold twice to one person.
+     * The looks an item stands for: a look itself, or every look of a bundle.
      */
-    const place = async (me: string, buyer: Address, item: string, recipientId: string) => await db.transaction(async (tx) =>
+    const looksIn = (item: string): readonly string[] => bundleOf(item)?.looks ?? [item];
+
+    /**
+     * Buys a look or a bundle for the recipient, in one transaction: the order row, the debit
+     * from the buyer's coins, and the delivery. One recipient's buys are written one at a time
+     * under an advisory lock, so two buys at once cannot sell the same look twice or spend the
+     * same coins twice. Buying what is already paid for answers with that order instead of
+     * charging again: a retry after a lost answer is still one purchase.
+     */
+    const buy = async (me: string, item: string, recipientId: string): Promise<ShopPurchase> => await db.transaction(async (tx) =>
     {
         // No repository can take an advisory lock.
         await tx.query(`select pg_advisory_xact_lock(hashtext('shop:recipient'), hashtext($1))`, [recipientId]);
 
-        const open = await orderQuery(tx)
+        const again = await orderQuery(tx)
             .where('o.recipient_id = :recipientId', { recipientId })
-            .andWhere(`(o.state in ('quoted', 'sent') or (o.state = 'failed' and o.deadline > now()))`)
-            .getRawMany<OrderRow>();
-        const again = open.find((one) => one.item_id === item && one.buyer_id === me);
+            .andWhere('o.buyer_id = :me', { me })
+            .andWhere('o.item_id = :item', { item })
+            .andWhere(`o.state = 'paid'`)
+            .orderBy('o.created_at', 'DESC')
+            .getRawOne<OrderRow>();
 
         if (again !== undefined)
         {
-            if (again.left_s < REUSE_LEAST_S)
-            {
-                throw pending();
-            }
-
-            if (again.state === 'failed')
-            {
-                await tx.getRepository(ShopOrder).update(again.id, { state: 'quoted', failure: null, txHash: null, sentAt: null });
-
-                return { row: { ...again, state: 'quoted' as const, failure: null, tx_hash: null }, fresh: false };
-            }
-
-            return { row: again, fresh: false };
-        }
-
-        if (open.some((one) => overlaps(one.item_id, item)))
-        {
-            throw pending();
+            return { order: asOrder(again) };
         }
 
         const price = await priceFor(tx, item, recipientId);
-        const { identifiers } = await tx.getRepository(ShopOrder).insert({
+        const held = await coins.balanceOf(me);
+
+        if (held.coins < price)
+        {
+            throw noFunds();
+        }
+
+        const order = tx.getRepository(ShopOrder).create({
             buyerId: me,
             recipientId,
             itemId: item,
-            price: price.toString(),
-            buyerAddress: buyer.toLowerCase(),
-            deadline: () => `date_trunc('second', now() + ${ QUOTE_LIFE })`,
-            state: 'quoted'
+            price,
+            state: 'paid' as const,
+            paidAt: new Date(),
+            delivered: null
         });
-        const row = await orderQuery(tx).where('o.id = :id', { id: identifiers[0].id }).getRawOne<OrderRow>();
+        const saved = await tx.getRepository(ShopOrder).save(order);
 
-        return { row: row!, fresh: true };
+        try
+        {
+            await coins.apply(tx, me, -price, 'shop', saved.id, `shop-order:${ saved.id }`);
+        }
+        catch (error)
+        {
+            // The pre-check above is only the friendly error: the debit itself is the guard, and
+            // a balance that moved between the two still answers as not enough coins, not as a coin error.
+            if (error instanceof HttpError && error.code === 'coins-funds')
+            {
+                throw noFunds();
+            }
+
+            throw error;
+        }
+
+        const gift = me !== recipientId;
+        const added = await tx.getRepository(OwnedItem)
+            .createQueryBuilder()
+            .insert()
+            .values(looksIn(item).map((itemId) => ({
+                userId: recipientId,
+                itemId,
+                via: gift ? 'gift' as const : 'purchase' as const,
+                orderId: saved.id,
+                giverId: gift ? me : null
+            })))
+            .orIgnore()
+            .returning(['itemId'])
+            .execute();
+
+        const delivered = (added.raw as unknown[]).length > 0;
+
+        await tx.getRepository(ShopOrder).update(saved.id, { delivered });
+
+        const row = await orderQuery(tx).where('o.id = :id', { id: saved.id }).getRawOne<OrderRow>();
+
+        hooks.changed([...new Set([me, recipientId])]);
+
+        if (delivered && gift)
+        {
+            await hooks.gifted({ order: saved.id, buyer: me, recipient: recipientId, item });
+        }
+
+        return { order: asOrder(row!) };
     });
-
-    const forget = (id: string) => db.getRepository(ShopOrder).delete({ id, state: 'quoted' });
 
     /**
      * A look given to the free buyer, or every look of a bundle they lack, under the lock their
-     * orders are placed under; refused as a purchase is when it is not for sale, already theirs, or
-     * held by an order of theirs that could still be paid.
+     * buys are placed under; refused as a purchase is when it is not for sale or already theirs.
      */
     const giveFree = async (me: string, item: string) =>
     {
@@ -349,16 +300,6 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
         {
             // No repository can take an advisory lock.
             await tx.query(`select pg_advisory_xact_lock(hashtext('shop:recipient'), hashtext($1))`, [me]);
-
-            const open = await orderQuery(tx)
-                .where('o.recipient_id = :me', { me })
-                .andWhere(`(o.state in ('quoted', 'sent') or (o.state = 'failed' and o.deadline > now()))`)
-                .getRawMany<OrderRow>();
-
-            if (open.some((one) => overlaps(one.item_id, item)))
-            {
-                throw pending();
-            }
 
             await priceFor(tx, item, me);
             await tx.getRepository(OwnedItem)
@@ -403,54 +344,28 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
         return worn.some((one) => one.slot.startsWith('profile.'));
     };
 
-    /** Gives the recipient every look of a sold order they lack, or marks one the shop refunded, under the order's lock. */
-    const deliver = async (row: OrderRow, refunded: boolean) =>
+    /**
+     * Refunds a paid order the staff asked to refund: the looks go back, the coins go back to the
+     * buyer, and the order is marked refunded — all in one transaction, so a refund can never
+     * take the looks without returning the coins.
+     */
+    const refund = async (row: OrderRow) =>
     {
         const done = await db.transaction(async (tx) =>
         {
             const order = await tx.getRepository(ShopOrder).findOne({ where: { id: row.id }, lock: { mode: 'pessimistic_write' } });
 
-            if (order === null || order.state === 'refunded' || (order.state === 'paid' && !refunded))
+            if (order === null || order.state !== 'paid')
             {
                 return null;
             }
 
-            if (refunded && order.state === 'paid')
-            {
-                const unworn = await takeBack(tx, order);
+            const unworn = await takeBack(tx, order);
 
-                await tx.getRepository(ShopOrder).update(order.id, { state: 'refunded', refundedAt: () => 'now()' });
+            await coins.apply(tx, order.buyerId, order.price, 'shop-refund', order.id, `shop-refund:${ order.id }`);
+            await tx.getRepository(ShopOrder).update(order.id, { state: 'refunded', refundedAt: () => 'now()' });
 
-                return { state: 'refunded' as const, gave: false, unworn };
-            }
-
-            if (refunded)
-            {
-                await tx.getRepository(ShopOrder).update(order.id, { state: 'refunded', paidAt: () => 'now()', refundedAt: () => 'now()', delivered: false, failure: null });
-
-                return { state: 'refunded' as const, gave: false, unworn: false };
-            }
-
-            const gift = order.buyerId !== order.recipientId;
-            const added = await tx.getRepository(OwnedItem)
-                .createQueryBuilder()
-                .insert()
-                .values(looksIn(order.itemId).map((itemId) => ({
-                    userId: order.recipientId,
-                    itemId,
-                    via: gift ? 'gift' as const : 'purchase' as const,
-                    orderId: order.id,
-                    giverId: gift ? order.buyerId : null
-                })))
-                .orIgnore()
-                .returning(['itemId'])
-                .execute();
-
-            const delivered = (added.raw as unknown[]).length > 0;
-
-            await tx.getRepository(ShopOrder).update(order.id, { state: 'paid', paidAt: () => 'now()', delivered, failure: null });
-
-            return { state: 'paid' as const, gave: delivered && gift, unworn: false };
+            return { unworn };
         });
 
         if (done === null)
@@ -460,229 +375,12 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
 
         hooks.changed([...new Set([row.buyer_id, row.recipient_id])]);
 
-        if (done.gave)
-        {
-            await hooks.gifted({ order: row.id, buyer: row.buyer_id, recipient: row.recipient_id, item: row.item_id });
-        }
-
         if (done.unworn)
         {
             await hooks.unworn(row.recipient_id);
         }
 
-        return done.state;
-    };
-
-    const expire = async (row: OrderRow) =>
-    {
-        const { affected } = await db.getRepository(ShopOrder)
-            .createQueryBuilder()
-            .update()
-            .set({ state: 'expired', failure: null })
-            .where('id = :id', { id: row.id })
-            .andWhere(`state in ('quoted', 'sent')`)
-            .andWhere(`deadline + ${ LAPSE } < now()`)
-            .execute();
-
-        if (affected === 0)
-        {
-            return null;
-        }
-
-        hooks.changed([row.buyer_id]);
-
-        return 'expired' as const;
-    };
-
-    /** The word the shop gives a payment for this order now; a transaction it would take now was refused for its gas. */
-    const why = async (row: OrderRow) =>
-    {
-        try
-        {
-            const quote = quoteOf(row);
-            const asked = await shop.buyCall(quote, await shop.sign(quote));
-
-            return asked.ok ? 'reverted' : asked.refusal.error;
-        }
-        catch
-        {
-            return 'reverted';
-        }
-    };
-
-    const fail = async (row: OrderRow) =>
-    {
-        const { affected } = await db.getRepository(ShopOrder)
-            .createQueryBuilder()
-            .update()
-            .set({ state: 'failed', failure: (await why(row)).slice(0, 48) })
-            .where('id = :id and tx_hash = :hash', { id: row.id, hash: row.tx_hash })
-            .andWhere(`state = 'sent'`)
-            .execute();
-
-        if (affected === 0)
-        {
-            return null;
-        }
-
-        hooks.changed([row.buyer_id]);
-
-        return 'failed' as const;
-    };
-
-    /**
-     * An order the shop holds a sale of that is not the one quoted, to another wallet or at another
-     * price: only a quote nobody here signed can make one, so nothing is delivered and the order is
-     * left failed for a person, which the reconciliation then finds.
-     */
-    const mismatched = async (row: OrderRow) =>
-    {
-        const { affected } = await db.getRepository(ShopOrder)
-            .createQueryBuilder()
-            .update()
-            .set({ state: 'failed', failure: 'mismatch' })
-            .where('id = :id', { id: row.id })
-            .andWhere(`state in ('quoted', 'sent')`)
-            .execute();
-
-        if (affected === 0)
-        {
-            return null;
-        }
-
-        hooks.changed([row.buyer_id]);
-
-        return 'failed' as const;
-    };
-
-    /** One order asked of the shop: delivered once sold as it was quoted, failed when its transaction was refused, expired once it can never be paid. */
-    const settle = async (row: OrderRow, tally: ShopSweep) =>
-    {
-        const sale = await shop.saleOf(orderIdOf(row.id));
-
-        if (sale.buyer !== null)
-        {
-            if (sale.buyer.toLowerCase() === row.buyer_address && sale.price === BigInt(row.price))
-            {
-                return await deliver(row, sale.refunded);
-            }
-
-            const step = await mismatched(row);
-
-            if (step !== null)
-            {
-                tally.faults.push({ order: row.id, error: `mismatch:${ row.id }` });
-            }
-
-            return step;
-        }
-
-        if (row.state === 'sent' && row.tx_hash !== null && await shop.mined(row.tx_hash as Hex) === 'reverted')
-        {
-            return await fail(row);
-        }
-
-        return row.lapsed && row.state !== 'failed' ? await expire(row) : null;
-    };
-
-    const auditQuery = () => orderQuery(db).innerJoin('users', 'b', 'b.id = o.buyer_id').addSelect('b.handle::text', 'buyer');
-
-    /**
-     * One order no worker is moving, against the sale the shop holds under its id. A sale the shop
-     * holds for an order that ran out or failed here is delivered by the worker's own `deliver`; a
-     * sale to anybody or at any price but the quote's is a quote this server never signed.
-     */
-    const compared = async (row: AuditRow) =>
-    {
-        if (row.state === 'quoted' || row.state === 'sent' || (row.state === 'failed' && !row.lapsed))
-        {
-            return null;
-        }
-
-        const sale = await shop.saleOf(orderIdOf(row.id));
-        const quoted = sale.buyer?.toLowerCase() === row.buyer_address && sale.price === BigInt(row.price);
-        const sold: Sold = sale.buyer === null ? 'unsold' : !quoted ? 'other' : sale.refunded ? 'refunded' : 'sold';
-        const verdict = orderVerdict(row.state as OrderAfter, sold);
-        const about = {
-            item: row.item_id,
-            amount: row.price,
-            who: row.buyer,
-            ...(row.recipient_id === row.buyer_id ? {} : { to: row.recipient }),
-            ...(row.tx_hash === null ? {} : { tx: row.tx_hash })
-        };
-
-        if (verdict === 'agree')
-        {
-            return [];
-        }
-
-        if (sold === 'other')
-        {
-            return [{
-                record: row.id,
-                kind: 'order-sale' as const,
-                db: { amount: row.price, address: row.buyer_address },
-                chain: { amount: sale.price.toString(), address: sale.buyer?.toLowerCase() ?? '' },
-                about
-            }];
-        }
-
-        const finding: Finding = { record: row.id, kind: 'order-state', db: { state: row.state }, chain: { state: sold }, about };
-
-        if (verdict !== 'put-right')
-        {
-            return [finding];
-        }
-
-        return await deliver(row, sold === 'refunded') === null ? [] : [{ ...finding, putRight: true as const }];
-    };
-
-    /** An order for a look or a bundle, for the buyer or a friend by handle, and the call their wallet sends to pay it. */
-    const orderAs = async (me: string, buyer: Address, item: string, recipient: string | undefined): Promise<ShopPaying> =>
-    {
-        if (!isItemId(item))
-        {
-            throw noItem();
-        }
-
-        const recipientId = recipient === undefined ? me : await friendOf(me, recipient);
-        const placed = await place(me, buyer, item, recipientId);
-        const quote = quoteOf(placed.row);
-        let asked: ShopAsked;
-
-        try
-        {
-            // Asked of the wallet itself: not every node refuses a call that carries more than its sender holds.
-            if (await shop.balanceOf(buyer) < quote.price)
-            {
-                throw refusalOf('InsufficientFunds', placed.row.price);
-            }
-
-            asked = await shop.buyCall(quote, await shop.sign(quote));
-        }
-        catch (error)
-        {
-            if (placed.fresh)
-            {
-                await forget(placed.row.id);
-            }
-
-            throw error;
-        }
-
-        if (!asked.ok)
-        {
-            if (placed.fresh)
-            {
-                await forget(placed.row.id);
-            }
-
-            throw refusalOf(asked.refusal.error, placed.row.price);
-        }
-
-        hooks.changed([me]);
-
-        return { order: asOrder(placed.row), call: wireCall(buyer, asked.call) };
+        return 'refunded' as const;
     };
 
     return {
@@ -692,13 +390,13 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
                 db.getRepository(ShopItem)
                     .createQueryBuilder('s')
                     .select('s.id', 'id')
-                    .addSelect('s.price::text', 'price')
-                    .addSelect('s.sale_price::text', 'sale_price')
+                    .addSelect('s.price', 'price')
+                    .addSelect('s.sale_price', 'sale_price')
                     .addSelect('s.sale_until', 'sale_until')
                     .addSelect('s.sale_until > now()', 'on_sale')
                     .where(`s.status = 'on-sale'`)
                     .orderBy('s.id')
-                    .getRawMany<{ id: string; price: string; sale_price: string | null; sale_until: Date | null; on_sale: boolean | null }>(),
+                    .getRawMany<{ id: string; price: number; sale_price: number | null; sale_until: Date | null; on_sale: boolean | null }>(),
                 db.getRepository(ShopCollection)
                     .createQueryBuilder('c')
                     .select('c.id', 'id')
@@ -709,7 +407,8 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
                 buyerOf(me)
             ]);
 
-            const catalogue = {
+            return {
+                open: true as const,
                 items: items.map((row) => ({
                     id: row.id,
                     price: row.price,
@@ -719,42 +418,38 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
                 })),
                 featured: SHOP_COLLECTIONS.find((collection) => collection === featured?.id) ?? FEATURED_FIRST,
                 may: buyer.may,
-                ...(buyer.may === 'yes' && freeFor(buyer.address) ? { free: true as const } : {})
+                ...(buyer.may === 'yes' && await freeFor(me) ? { free: true as const } : {})
             };
-
-            return shop.configured ? { open: true as const, chainId: shop.chainId, ...catalogue } : { open: false as const, ...catalogue };
         },
 
+        /** The coins in the reader's balance. */
         async balance(me: string)
         {
-            const address = await mustBuy(me);
+            const held = await coins.balanceOf(me);
 
-            return { address, wallet: (await shop.balanceOf(address)).toString() };
+            return { coins: held.coins };
         },
 
-        /** What Buy does: the free buyer's own look given at once, anybody else's purchase an order to pay. */
+        /** What Buy does: the free buyer's own look given at once, anybody else's purchase paid for in coins at once. */
         async purchase(me: string, item: string, recipient: string | undefined): Promise<ShopPurchase>
         {
-            const buyer = await buyerOf(me);
-
-            if (recipient !== undefined || buyer.may !== 'yes' || !freeFor(buyer.address))
-            {
-                if (!shop.configured)
-                {
-                    throw notOpen();
-                }
-
-                return await orderAs(me, addressOf(buyer), item, recipient);
-            }
+            await mustBuy(me);
 
             if (!isItemId(item))
             {
                 throw noItem();
             }
 
-            await giveFree(me, item);
+            if (recipient === undefined && await freeFor(me))
+            {
+                await giveFree(me, item);
 
-            return { given: true };
+                return { given: true };
+            }
+
+            const recipientId = recipient === undefined ? me : await friendOf(me, recipient);
+
+            return await buy(me, item, recipientId);
         },
 
         async orders(me: string, cursor: string | null)
@@ -774,96 +469,20 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
 
         one,
 
-        /** The transaction the buyer's wallet sent for an order: it says what NuraChain did with it, and nothing is delivered for it. */
-        async sent(me: string, id: string, hash: string)
-        {
-            if (!UUID.test(id))
-            {
-                throw noOrder();
-            }
-
-            try
-            {
-                await db.getRepository(ShopOrder)
-                    .createQueryBuilder()
-                    .update()
-                    .set({ state: 'sent', txHash: hash.toLowerCase(), sentAt: () => 'now()', failure: null })
-                    .where('id = :id and buyer_id = :me', { id, me })
-                    .andWhere(`state in ('quoted', 'sent', 'failed')`)
-                    .execute();
-            }
-            catch (error)
-            {
-                if ((error as { driverError?: { code?: string } }).driverError?.code === '23505')
-                {
-                    throw shopRefusal('shop-hash', 'That transaction is another order\'s.');
-                }
-
-                throw error;
-            }
-
-            const order = await one(me, id);
-
-            hooks.changed([me]);
-
-            return order;
-        },
-
-        /** Every order no worker is moving, against what the shop holds: one paid whatever its age, any other made in the last week, and those with a disagreement open. */
-        async audit({ ids, after, deadline }: AuditAsk)
-        {
-            if (!shop.configured)
-            {
-                return nothing();
-            }
-
-            const known = ids.filter((id) => UUID.test(id));
-            const again = known.length === 0 ? [] : await auditQuery().where('o.id = any(:ids::uuid[])', { ids: known }).getRawMany<AuditRow>();
-            const from = keysetAfter(after);
-            const page = auditQuery()
-                .where(`not ${ IN_HAND }`)
-                .andWhere(`(o.state = 'paid' or o.created_at > now() - ${ RECENT })`);
-
-            if (from !== null)
-            {
-                page.andWhere(olderThan('o.created_at', 'o.id'), from);
-            }
-
-            const rows = await page.orderBy('o.created_at', 'DESC').addOrderBy('o.id', 'DESC').limit(AUDIT_PAGE + 1).getRawMany<AuditRow>();
-
-            return await audited({ again, page: rows, after }, deadline, compared);
-        },
-
         /**
-         * One pass over every order the shop could still sell, oldest first: each is asked of the
-         * shop by its id. An order nobody said they sent is asked about every half a minute and
-         * once its deadline has passed; one the buyer sent, every pass. A chain that cannot be
-         * reached ends the pass, so the next one tries again.
+         * One pass over the paid orders the staff asked to refund: each is refunded — looks back,
+         * coins back. Nothing else is owed here any more: a purchase pays and delivers in the same
+         * transaction it is made in, so there is no order left waiting to be settled.
          */
-        async sweep(budgetMs: number)
+        async sweep(budgetMs: number): Promise<ShopSweep>
         {
             const tally: ShopSweep = { paid: 0, refunded: 0, failed: 0, expired: 0, faults: [] };
-
-            if (!shop.configured)
-            {
-                return tally;
-            }
-
             const began = performance.now();
             const rows = await orderQuery(db)
-                .where(`o.state in ('quoted', 'sent') or (o.state = 'failed' and o.deadline + ${ LAPSE } >= now()) or (o.state = 'paid' and ${ refundAsked('o.id') })`)
+                .where(`o.state = 'paid' and ${ refundAsked('o.id') }`)
                 .orderBy('o.created_at', 'ASC')
                 .limit(SWEEP_MOST)
                 .getRawMany<OrderRow>();
-            const watched = new Set(rows.map((row) => row.id));
-
-            for (const id of askedAt.keys())
-            {
-                if (!watched.has(id))
-                {
-                    askedAt.delete(id);
-                }
-            }
 
             for (const row of rows)
             {
@@ -872,18 +491,9 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
                     break;
                 }
 
-                const now = Date.now();
-
-                if (row.state === 'quoted' && !row.lapsed && now - (askedAt.get(row.id) ?? 0) < UNSENT_EVERY_MS)
-                {
-                    continue;
-                }
-
-                askedAt.set(row.id, now);
-
                 try
                 {
-                    const step = await settle(row, tally);
+                    const step = await refund(row);
 
                     if (step !== null)
                     {
@@ -893,11 +503,6 @@ export function createOrderService(db: DataSource, shop: ShopChain, hooks: Order
                 catch (error)
                 {
                     tally.faults.push({ order: row.id, error: error instanceof Error ? error.message : String(error) });
-
-                    if ((error as { status?: number }).status === 503)
-                    {
-                        break;
-                    }
                 }
             }
 

@@ -4,6 +4,9 @@
  *
  * A look's id is its kind and its collection (`dice.shiraz`), a bundle's is `bundle.` and its
  * collection. Classic has no id: it is a slot with nothing chosen in it.
+ *
+ * Prices are whole coins. A coin is the database balance in `api/coins/`; there is no smaller
+ * unit and no chain behind it.
  */
 
 export const SHOP_KINDS = ['decoration', 'effect', 'theme', 'nameplate', 'dice', 'pawns', 'yard', 'back', 'face', 'felt', 'chips', 'checkers', 'home', 'pieces', 'celebration'] as const;
@@ -63,6 +66,14 @@ export type ShopGame = keyof typeof GAME_SLOTS;
 
 export const CELEBRATION_SLOT = 'table.celebration' satisfies ShopSlot;
 
+/** The kinds a game's table draws, in the catalogue's order: what a game's shop category shows. */
+export function gameKinds(game: ShopGame): readonly ShopKind[]
+{
+    const wanted = new Set<ShopKind>(GAME_SLOTS[game].map((slot) => SHOP_SLOTS[slot]));
+
+    return SHOP_KINDS.filter((kind) => wanted.has(kind));
+}
+
 /** The tier of every look of a kind in the collections the shop opened with: what it does sets what it costs. */
 export const TIER_OF = {
     theme: 'common',
@@ -105,8 +116,8 @@ export const LEGENDARY_TIER_OF = {
     celebration: 'mythic'
 } as const satisfies Record<ShopKind, ShopTier>;
 
-/** What each tier costs, in whole NURA, until the staff set another price. */
-export const TIER_PRICE = { common: 5, rare: 12, epic: 25, legendary: 50, mythic: 100 } as const satisfies Record<ShopTier, number>;
+/** What each tier costs, in whole coins, until the staff set another price. */
+export const TIER_PRICE = { common: 500, rare: 1200, epic: 2500, legendary: 5000, mythic: 10000 } as const satisfies Record<ShopTier, number>;
 
 /** A look's tier: by its kind, on its collection's line. */
 export function tierOf(kind: ShopKind, collection: ShopCollection)
@@ -116,8 +127,6 @@ export function tierOf(kind: ShopKind, collection: ShopCollection)
 
 /** A bundle costs its looks' prices less this share, in basis points. */
 export const BUNDLE_OFF_BPS = 3_000;
-
-export const NURA = 10n ** 18n;
 
 /** The newest collection is featured until the staff feature another. */
 export const FEATURED_FIRST: ShopCollection = 'inferno';
@@ -201,8 +210,8 @@ export interface ShopLook
     collection: ShopCollection;
     tier: ShopTier;
 
-    /** Its price in wei until the staff set another. */
-    price: bigint;
+    /** Its price in whole coins until the staff set another. */
+    price: number;
 }
 
 export interface ShopBundle
@@ -210,7 +219,7 @@ export interface ShopBundle
     id: BundleId;
     collection: ShopCollection;
     looks: readonly LookId[];
-    price: bigint;
+    price: number;
 }
 
 export const LOOKS: readonly ShopLook[] = SHOP_COLLECTIONS.flatMap((collection) => SHOP_KINDS.map((kind) => ({
@@ -218,20 +227,20 @@ export const LOOKS: readonly ShopLook[] = SHOP_COLLECTIONS.flatMap((collection) 
     kind,
     collection,
     tier: tierOf(kind, collection),
-    price: BigInt(TIER_PRICE[tierOf(kind, collection)]) * NURA
+    price: TIER_PRICE[tierOf(kind, collection)]
 })));
 
-/** A collection's bundle: every look of it, at their prices less `BUNDLE_OFF_BPS`, in whole NURA. */
+/** A collection's bundle: every look of it, at their prices less `BUNDLE_OFF_BPS`, in whole coins. */
 export const BUNDLES: readonly ShopBundle[] = SHOP_COLLECTIONS.map((collection) =>
 {
     const looks = LOOKS.filter((look) => look.collection === collection);
-    const whole = looks.reduce((sum, look) => sum + look.price, 0n);
+    const whole = looks.reduce((sum, look) => sum + look.price, 0);
 
     return {
         id: `bundle.${ collection }` as BundleId,
         collection,
         looks: looks.map((look) => look.id),
-        price: (whole * BigInt(10_000 - BUNDLE_OFF_BPS)) / 10_000n / NURA * NURA
+        price: Math.floor(whole * (10_000 - BUNDLE_OFF_BPS) / 10_000)
     };
 });
 
@@ -273,12 +282,12 @@ export function tableSlotsOf(game: string): readonly ShopSlot[]
 
 /**
  * What a bundle costs somebody who owns some of its looks: its price times the share of its
- * looks' prices they lack, rounded down to the wei. Owning all of it leaves nothing to pay.
+ * looks' prices they lack, rounded down to the coin. Owning all of it leaves nothing to pay.
  */
-export function bundlePriceFor(price: bigint, looks: readonly { price: bigint; owned: boolean }[])
+export function bundlePriceFor(price: number, looks: readonly { price: number; owned: boolean }[])
 {
-    const whole = looks.reduce((sum, look) => sum + look.price, 0n);
-    const lacking = looks.reduce((sum, look) => sum + (look.owned ? 0n : look.price), 0n);
+    const whole = looks.reduce((sum, look) => sum + look.price, 0);
+    const lacking = looks.reduce((sum, look) => sum + (look.owned ? 0 : look.price), 0);
 
-    return whole === 0n ? 0n : (price * lacking) / whole;
+    return whole === 0 ? 0 : Math.floor(price * lacking / whole);
 }

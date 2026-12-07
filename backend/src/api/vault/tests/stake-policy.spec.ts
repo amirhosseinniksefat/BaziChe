@@ -1,45 +1,52 @@
 import { describe, expect, it } from 'vitest';
 
-import { rateOf } from '../vault.rate.ts';
-
 import {
     BREAK_DAYS,
-    CONSENT_MS,
     ELIGIBILITIES,
-    LADDER_NURA,
-    MAX_STAKE_NURA,
-    MAX_STAKE_WEI,
+    LADDER_COINS,
+    MAX_STAKE_COINS,
+    MIN_TABLE_STAKE,
     STAKE_LADDER,
-    WEI_PER_NURA,
-    cutOf,
+    TABLE_ENTRY_FEE,
+    TABLE_PRIZE_MIN,
+    TABLE_PRIZE_PER_PLAYER,
+    coinOf,
     eligibilityOf,
+    houseOf,
     maskOf,
     onLadder,
     fitsVault,
-    STAKE_STEP_WEI,
     potOf,
+    prizeFor,
+    prizeOf,
+    prizeShareOf,
+    prizeTotalOf,
     seatsOfMask,
-    shareOf,
-    weiOf,
-    type Standing
+    type Standing,
+    winnerShareOf
 } from '../vault.policy.ts';
 import { TABLE_REFUSALS } from '../../tables/tables.refusals.ts';
 
-const adult: Standing = { address: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266', minor: false, accepted: true, onBreak: false };
+const adult: Standing = { address: null, minor: false, accepted: true, onBreak: false };
 
-describe('who may play for NURA', () =>
+describe('who may play for coins', () =>
 {
-    it('is a wallet account of an adult who accepted the terms and is not on a break', () =>
+    it('is an adult who accepted the terms and is not on a break: no wallet is asked for', () =>
     {
-        expect(eligibilityOf(adult)).toBe('yes');
+        expect(eligibilityOf(adult, { wallet: false })).toBe('yes');
     });
 
-    it('asks the questions in order: a wallet, then age, then the terms, then a break', () =>
+    it('asks the questions in order: age, then the terms, then a break', () =>
+    {
+        expect(eligibilityOf({ ...adult, minor: true, accepted: false, onBreak: true }, { wallet: false })).toBe('paid-minor');
+        expect(eligibilityOf({ ...adult, accepted: false, onBreak: true }, { wallet: false })).toBe('paid-terms');
+        expect(eligibilityOf({ ...adult, onBreak: true }, { wallet: false })).toBe('paid-break');
+    });
+
+    it('still asks for a wallet where one is the way in, before anything else', () =>
     {
         expect(eligibilityOf({ address: null, minor: true, accepted: false, onBreak: true })).toBe('paid-wallet');
-        expect(eligibilityOf({ ...adult, minor: true, accepted: false, onBreak: true })).toBe('paid-minor');
-        expect(eligibilityOf({ ...adult, accepted: false, onBreak: true })).toBe('paid-terms');
-        expect(eligibilityOf({ ...adult, onBreak: true })).toBe('paid-break');
+        expect(eligibilityOf({ ...adult, address: '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266' })).toBe('yes');
     });
 
     it('answers every no with a word the table refuses with', () =>
@@ -51,98 +58,137 @@ describe('who may play for NURA', () =>
     });
 });
 
-describe('an amount of NURA', () =>
+describe('an amount of coins', () =>
 {
-    it('is a whole number of wei, above nothing, in at most forty digits', () =>
+    it('is a whole number of coins, above nothing, in at most ten digits', () =>
     {
-        expect(weiOf('1')).toBe(1n);
-        expect(weiOf('1000000000000000000')).toBe(WEI_PER_NURA);
-        expect(weiOf('9'.repeat(40))).toBe(10n ** 40n - 1n);
+        expect(coinOf('1')).toBe(1);
+        expect(coinOf('10000')).toBe(10_000);
+        expect(coinOf('9'.repeat(10))).toBe(9_999_999_999);
     });
 
     it('is nothing for anything else', () =>
     {
-        for (const text of ['', '0', '00', '-1', '+1', '1.5', '1e18', '0x10', ' 1', '1 ', 'abc', '9'.repeat(41), '١'])
+        for (const text of ['', '0', '00', '-1', '+1', '1.5', '1e6', '0x10', ' 1', '1 ', 'abc', '9'.repeat(11), '١'])
         {
-            expect(weiOf(text), JSON.stringify(text)).toBeNull();
+            expect(coinOf(text), JSON.stringify(text)).toBeNull();
         }
     });
 });
 
 describe('the stakes a table may be played for', () =>
 {
-    it('are the ladder, in NURA, written in wei', () =>
+    it('are the ladder, in coins', () =>
     {
-        expect(LADDER_NURA).toEqual([5_000, 500_000, 1_000_000, 2_500_000]);
-        expect(STAKE_LADDER).toEqual(LADDER_NURA.map((nura) => `${ nura }000000000000000000`));
-        expect(MAX_STAKE_NURA).toBe(10_000_000);
-        expect(MAX_STAKE_WEI).toBe(10_000_000n * WEI_PER_NURA);
+        expect(LADDER_COINS).toEqual([100, 500, 2_000, 10_000, 50_000]);
+        expect(STAKE_LADDER).toEqual(['100', '500', '2000', '10000', '50000']);
+        expect(MAX_STAKE_COINS).toBe(1_000_000);
+        expect(MIN_TABLE_STAKE).toBe(100);
     });
 
-    it('a table is opened with may be any amount from 5 to 10,000,000 NURA the vault holds, to a ten-thousandth of a NURA', () =>
+    it('a table is opened with may be any amount from 100 to 1,000,000 coins the vault holds', () =>
     {
-        const ceiling = 500n * WEI_PER_NURA;
-        const least = 5n * WEI_PER_NURA;
+        const ceiling = 500_000;
 
-        expect(fitsVault((250n * WEI_PER_NURA + STAKE_STEP_WEI * 5n).toString(), ceiling), 'off the ladder').toBe(true);
-        expect(fitsVault(least.toString(), ceiling), 'the least').toBe(true);
-        expect(fitsVault((least - STAKE_STEP_WEI).toString(), ceiling), 'under the least').toBe(false);
-        expect(fitsVault(ceiling.toString(), ceiling), 'the ceiling itself').toBe(true);
-        expect(fitsVault((ceiling + STAKE_STEP_WEI).toString(), ceiling), 'past the vault').toBe(false);
-        expect(fitsVault((least + 1n).toString(), ceiling), 'finer than anybody is shown').toBe(false);
+        expect(fitsVault('2500', ceiling), 'off the ladder').toBe(true);
+        expect(fitsVault('100', ceiling), 'the least').toBe(true);
+        expect(fitsVault('99', ceiling), 'under the least').toBe(false);
+        expect(fitsVault('500000', ceiling), 'the ceiling itself').toBe(true);
+        expect(fitsVault('500001', ceiling), 'past the vault').toBe(false);
         expect(fitsVault('0', ceiling)).toBe(false);
         expect(fitsVault('-1', ceiling)).toBe(false);
         expect(fitsVault('1.5', ceiling)).toBe(false);
-        expect(fitsVault(MAX_STAKE_WEI.toString(), MAX_STAKE_WEI * 4n), 'the app\'s most').toBe(true);
-        expect(fitsVault((MAX_STAKE_WEI + STAKE_STEP_WEI).toString(), MAX_STAKE_WEI * 4n), 'past the app\'s most').toBe(false);
-    });
-
-    it('take a dollar the staff set only as a whole number of steps, so every shortcut is a stake a table may take', () =>
-    {
-        expect(rateOf('2500000000000000000')).toBe(25n * WEI_PER_NURA / 10n);
-        expect(rateOf(STAKE_STEP_WEI.toString())).toBe(STAKE_STEP_WEI);
-        expect(rateOf((STAKE_STEP_WEI + 1n).toString())).toBeNull();
-        expect(rateOf('0')).toBeNull();
-        expect(rateOf('2.5')).toBeNull();
+        expect(fitsVault(MAX_STAKE_COINS.toString(), MAX_STAKE_COINS * 4), 'the app\'s most').toBe(true);
+        expect(fitsVault((MAX_STAKE_COINS + 1).toString(), MAX_STAKE_COINS * 4), 'past the app\'s most').toBe(false);
     });
 
     it('are only the ladder, and only up to the vault\'s ceiling', () =>
     {
-        const ceiling = 1_000_000n * WEI_PER_NURA;
+        const ceiling = 1_000_000;
 
         expect(onLadder(STAKE_LADDER[0], ceiling)).toBe(true);
         expect(onLadder(STAKE_LADDER[2], ceiling)).toBe(true);
-        expect(onLadder(STAKE_LADDER[3], ceiling)).toBe(false);
-        expect(onLadder('2000000000000000000000', ceiling)).toBe(false);
-        expect(onLadder('5000000000000000000001', ceiling)).toBe(false);
-        expect(onLadder('05000000000000000000000', ceiling)).toBe(false);
-        expect(onLadder((MAX_STAKE_WEI + WEI_PER_NURA).toString(), MAX_STAKE_WEI * 2n)).toBe(false);
-        expect(onLadder(STAKE_LADDER[3], MAX_STAKE_WEI * 2n)).toBe(true);
-        expect(onLadder(MAX_STAKE_WEI.toString(), MAX_STAKE_WEI * 2n), 'the most is no rung').toBe(false);
+        expect(onLadder(STAKE_LADDER[3], ceiling)).toBe(true);
+        expect(onLadder('2000000', ceiling)).toBe(false);
+        expect(onLadder('50001', ceiling)).toBe(false);
+        expect(onLadder('0500', ceiling)).toBe(false);
+        expect(onLadder((MAX_STAKE_COINS + 1).toString(), MAX_STAKE_COINS * 2)).toBe(false);
+        expect(onLadder(STAKE_LADDER[3], MAX_STAKE_COINS * 2)).toBe(true);
+        expect(onLadder(MAX_STAKE_COINS.toString(), MAX_STAKE_COINS * 2), 'the most is no rung').toBe(false);
     });
 });
 
 describe('the pot and what a winner is paid', () =>
 {
-    it('is the stake times the chairs, the fee cut from it, the rest shared by the winners as the vault shares it', () =>
+    it('is the entry times the chairs, half the pot to the winner, the other half to the app (Ludo, 4 players)', () =>
     {
-        const stake = 10n * WEI_PER_NURA;
-        const pot = potOf(stake, 4);
+        const entry = TABLE_ENTRY_FEE;
+        const pot = potOf(entry, 4);
 
-        expect(pot).toBe(40n * WEI_PER_NURA);
-        expect(cutOf(pot, 500)).toBe(2n * WEI_PER_NURA);
-        expect(shareOf(pot, 500, 1)).toBe(38n * WEI_PER_NURA);
-        expect(shareOf(pot, 500, 2)).toBe(19n * WEI_PER_NURA);
+        expect(entry).toBe(100);
+        expect(pot).toBe(400);
+        expect(prizeOf(4, TABLE_PRIZE_PER_PLAYER)).toBe(200);
+        expect(houseOf(entry, 4, TABLE_PRIZE_PER_PLAYER)).toBe(200);
+        expect(prizeShareOf(200, 1)).toBe(200);
+        expect(prizeShareOf(200, 2)).toBe(100);
     });
 
-    it('rounds a share down, so the dust stays with the fee and nothing is paid that was not staked', () =>
+    it('credits the winner 150 on a 100 entry at a 3-player table: 1000 - 100 + 150 = 1050, net +50', () =>
     {
-        const pot = potOf(1n, 3);
+        const entry = 100;
+        const seats = 3;
+        const balance = 1_000;
 
-        expect(shareOf(pot, 0, 2)).toBe(1n);
-        expect(shareOf(pot, 0, 2) * 2n).toBeLessThanOrEqual(pot);
-        expect(shareOf(7n, 1000, 3)).toBe(2n);
-        expect(shareOf(pot, 500, 0)).toBe(0n);
+        expect(potOf(entry, seats)).toBe(300);
+        expect(prizeOf(seats, TABLE_PRIZE_PER_PLAYER)).toBe(150);
+        expect(houseOf(entry, seats, TABLE_PRIZE_PER_PLAYER)).toBe(150);
+        expect(balance - entry + prizeShareOf(150, 1)).toBe(1_050);
+    });
+
+    it('floors the prize at 150, so a 2-player winner still profits (chess and backgammon are always 2 players)', () =>
+    {
+        const entry = TABLE_ENTRY_FEE;
+        const seats = 2;
+        const balance = 1_000;
+
+        expect(TABLE_PRIZE_MIN).toBe(150);
+        expect(potOf(entry, seats)).toBe(200);
+        // Half the pot would be 100 — the floor lifts it to 150; the app keeps 50.
+        expect(prizeOf(seats, TABLE_PRIZE_PER_PLAYER)).toBe(150);
+        expect(houseOf(entry, seats, TABLE_PRIZE_PER_PLAYER)).toBe(50);
+        expect(balance - entry + prizeShareOf(150, 1)).toBe(1_050);
+    });
+
+    it('floors each winner at 150 in a 2v2 team win: team prize 300, app keeps 100', () =>
+    {
+        const entry = TABLE_ENTRY_FEE;
+        const seats = 4;
+        const winners = 2;
+        const balance = 1_000;
+
+        expect(potOf(entry, seats)).toBe(400);
+        // The solo prize would be 200; split evenly that is 100 each — the per-winner floor lifts it.
+        expect(prizeOf(seats, TABLE_PRIZE_PER_PLAYER)).toBe(200);
+        expect(winnerShareOf(seats, winners, TABLE_PRIZE_PER_PLAYER)).toBe(150);
+        expect(prizeTotalOf(seats, winners, TABLE_PRIZE_PER_PLAYER)).toBe(300);
+        expect(houseOf(entry, seats, TABLE_PRIZE_PER_PLAYER, winners)).toBe(100);
+        expect(balance - entry + winnerShareOf(seats, winners, TABLE_PRIZE_PER_PLAYER)).toBe(1_050);
+    });
+
+    it('pays the prize per player of the table\'s game, or the table\'s own when one is set', () =>
+    {
+        expect(TABLE_PRIZE_PER_PLAYER).toBe(50);
+        expect(prizeFor('ludo')).toBe(50);
+        expect(prizeFor('chess')).toBe(50);
+        expect(prizeFor('ludo', 75)).toBe(75);
+        expect(prizeFor('unknown-game')).toBe(50);
+    });
+
+    it('rounds a share down, so the dust stays with the app and nothing is paid that was not staked', () =>
+    {
+        expect(prizeShareOf(101, 2)).toBe(50);
+        expect(prizeShareOf(101, 2) * 2).toBeLessThanOrEqual(101);
+        expect(prizeShareOf(150, 0)).toBe(0);
     });
 
     it('names its winners by seat in a mask the vault reads', () =>
@@ -158,9 +204,8 @@ describe('the pot and what a winner is paid', () =>
 
 describe('the rest of the rules', () =>
 {
-    it('offers a break of a day, a week or a month, and a signature lasts half an hour', () =>
+    it('offers a break of a day, a week or a month', () =>
     {
         expect(BREAK_DAYS).toEqual([1, 7, 30]);
-        expect(CONSENT_MS).toBe(30 * 60 * 1000);
     });
 });

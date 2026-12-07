@@ -219,16 +219,18 @@ export function createMatchService(db: DataSource, achieve: AchieveService, engi
 
     const engineFor = (game: string) => byGame.get(game) ?? null;
 
-    const seeded = (seats: readonly Pick<EscrowSeat, 'seat' | 'secret' | 'signature' | 'commitment'>[], count: number) =>
+    const seeded = (seats: readonly Pick<EscrowSeat, 'seat' | 'secret' | 'commitment'>[], count: number) =>
     {
         if (seats.length !== count || seats.some((seat, index) => seat.seat !== index
-            || !/^0x[0-9a-f]{64}$/i.test(seat.secret) || !/^0x(?:[0-9a-f]{2})+$/i.test(seat.signature)
+            || !/^0x[0-9a-f]{64}$/i.test(seat.secret)
             || commitOf(seat.secret as `0x${string}`) !== seat.commitment))
         {
             throw new RandomnessError('Invalid match escrow randomness material.');
         }
 
-        return seedOf(keccak, seats.map((seat) => seat.secret), seats.map((seat) => seat.signature));
+        // No signature any more: the seed is the revealed secrets alone. A coin stake is
+        // consented by the signed-in account pressing ready, not by a wallet signing it.
+        return seedOf(keccak, seats.map((seat) => seat.secret), []);
     };
 
     const randomnessOf = async (tx: EntityManager, match: Match) =>
@@ -251,7 +253,7 @@ export function createMatchService(db: DataSource, achieve: AchieveService, engi
         }
 
         const seats = await tx.getRepository(EscrowSeat).find({
-            select: { seat: true, secret: true, signature: true, commitment: true, nonce: true },
+            select: { seat: true, secret: true, commitment: true, nonce: true },
             where: { escrowId: escrow.id },
             order: { seat: 'ASC' }
         });
@@ -764,7 +766,7 @@ export function createMatchService(db: DataSource, achieve: AchieveService, engi
                 const table = await tx.getRepository(Table).findOne({ where: { id: held.tableId } });
                 const chairs = await tx.getRepository(TableSeat).find({ where: { tableId: held.tableId }, order: { seat: 'ASC' } });
                 const staked = await tx.getRepository(EscrowSeat).find({
-                    select: { seat: true, userId: true, secret: true, signature: true, commitment: true, nonce: true },
+                    select: { seat: true, userId: true, secret: true, commitment: true, nonce: true },
                     where: { escrowId },
                     order: { seat: 'ASC' }
                 });

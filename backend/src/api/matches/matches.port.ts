@@ -125,20 +125,16 @@ export function createMatchPort({ match, asMatch, logged, startPushed, courtesy,
                 },
                 game: played.match.game,
                 seats: played.players.map((player) => player.seat),
-                chainId: paid.chainId,
-                vault: paid.vault,
-                amount: paid.escrow.amount,
-                feeBps: paid.escrow.feeBps,
-                state: paid.escrow.state,
+                amount: paid.amount,
+                prizePerPlayer: paid.prizePerPlayer,
+                state: paid.state,
                 players: paid.seats.map((seat) => ({
                     seat: seat.seat,
                     who: who.get(seat.seat) ?? '',
-                    address: seat.address,
-                    commit: seat.commitment,
+                    commit: seat.commit,
                     secret: seat.secret,
                     nonce: seat.nonce,
-                    deadline: Math.floor(seat.deadline.getTime() / 1000),
-                    signature: seat.signature
+                    deadline: seat.deadline
                 })),
                 actions: played.actions.map((action) => ({
                     rev: action.rev,
@@ -147,9 +143,7 @@ export function createMatchPort({ match, asMatch, logged, startPushed, courtesy,
                     payload: JSON.stringify(action.payload),
                     events: JSON.stringify(action.events),
                     randomness: JSON.stringify(action.randomness ?? null)
-                })),
-                ...(paid.escrow.openTx === null ? {} : { openTx: paid.escrow.openTx }),
-                ...(paid.escrow.closeTx === null ? {} : { closeTx: paid.escrow.closeTx })
+                }))
             };
         },
 

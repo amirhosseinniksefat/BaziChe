@@ -132,12 +132,10 @@ export const matchWatch = object({
 const proofSeat = object({
     seat: number(),
     who: string(),
-    address: string(),
     commit: string(),
     secret: string(),
     nonce: string(),
-    deadline: number(),
-    signature: string()
+    deadline: number()
 });
 
 const proofAction = object({
@@ -158,15 +156,13 @@ export const matchProof = object({
     }),
     game: string(),
     seats: array(number()),
-    chainId: number(),
-    vault: string(),
-    amount: string(),
-    feeBps: number(),
+    /** The entry in coins. */
+    amount: number({ int: true, min: 1 }),
+    /** The prize per player this game pays. */
+    prizePerPlayer: number({ int: true, min: 0 }),
     state: enumOf(ESCROW_STATES),
     players: array(proofSeat),
-    actions: array(proofAction),
-    openTx: string().optional(),
-    closeTx: string().optional()
+    actions: array(proofAction)
 });
 
 /** One table with a game running on it, as somebody looking for something to watch sees it. */

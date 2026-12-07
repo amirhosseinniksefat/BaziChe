@@ -1,7 +1,8 @@
-// BaziChe UX fixes, 2026-12-07 (problems 1 + 4).
+// BaziChe UX fixes, 2026-12-07 (problems 1 + 4), coins edition.
 // The old Home page was almost empty by design (brand + bell only), so /app
 // looked blank. This version shows a greeting, the always-visible balance
 // chip (0 while unknown), a Quick Play button and a card per game.
+// The balance is Coins now, read from the coins store — never from the shop.
 // Imports verified against shop.page.ts (same relative paths); Button/Link
 // are plain anchors on purpose — no unverified component imports.
 // Locale keys needed in frontend/src/locales/{en,fa}/play.ts:
@@ -9,8 +10,7 @@
 
 import { createMemo, onMount, h, Show, For, componentScope } from 'azerothjs';
 
-import { nuraOf } from '../../wallet/lib/nura.ts';
-import { useShop } from '../../shop/stores/shop.store.ts';
+import { useCoins } from '../../coins/stores/coins.store.ts';
 import { gameIcon } from '../components/art.ts';
 import { GAMES, type GameId } from '../../../shared/data/games.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -24,20 +24,16 @@ export default function HomePage()
     return componentScope(() =>
     {
         const locale = useLocale();
-        const shop = useShop();
+        const coins = useCoins();
 
-        const wallet = createMemo(() => shop.balance());
-        const balance = createMemo(() => locale.n(nuraOf(wallet()?.wallet ?? '0'), { maximumFractionDigits: 4 }));
+        const held = createMemo(() => coins.balance()?.coins ?? 0);
+        const balance = createMemo(() => locale.n(held()));
 
-        onMount(() =>
-        {
-            shop.want('balance');
-            return shop.listen();
-        });
+        onMount(() => coins.listen());
 
         return Page({
             get label() { return locale.t('home.hello'); },
-            onRefresh: () => void shop.refresh(),
+            onRefresh: () => void coins.refresh(),
             children: () => [
                 PageHeader({
                     get title() { return locale.t('home.hello'); },
@@ -53,7 +49,7 @@ export default function HomePage()
                                 h('span', {}, () => locale.t('home.balance')),
                                 h('span', { class: 'font-semibold text-text' },
                                     h('span', { class: 'tally' }, () => balance()),
-                                    ' ', () => locale.plural('wallet.unit', nuraOf(wallet()?.wallet ?? '0'))
+                                    ' ', () => locale.plural('wallet.unit', held())
                                 )
                             )
                         );

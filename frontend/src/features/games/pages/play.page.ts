@@ -41,7 +41,6 @@ import { copyText } from '../../../shared/lib/clipboard.ts';
 import { joinVoice } from '../../calls/lib/join-voice.ts';
 import { BOARDS, drawable, stakedOf, type BoardComponent, type Staked } from '../components/boards.ts';
 import { turnMs } from '../../../../../backend/src/contract.ts';
-import { feeFor } from '../../../../../backend/src/contract.ts';
 import { asDynamic } from '../../../shared/lib/dynamic.ts';
 
 const RESULT_VISIBLE_MS = 10_000;
@@ -640,9 +639,7 @@ export default function PlayPage()
                 ? undefined
                 : stakedOf(
                     tableNow,
-                    vaultOpenNow === null ? 0 : feeFor(vaultOpenNow, tableNow.game),
-                    vaultOpenNow?.chainId ?? 0,
-                    vaultOpenNow?.balances?.free
+                    vaultOpenNow?.balances?.coins
                 );
         });
         const paidSeat = createMemo(() => seated() && table()?.stake !== undefined);

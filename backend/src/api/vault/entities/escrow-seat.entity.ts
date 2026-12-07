@@ -21,8 +21,12 @@ export class EscrowSeat
     @Column({ name: 'user_id', type: 'uuid' })
     userId!: string;
 
-    @Column({ type: 'varchar', length: 42 })
-    address!: string;
+    /**
+     * The wallet address this seat staked from. Coin games have no wallet, so theirs is null;
+     * the column stays for the test-era rows, and the shape check passes on null.
+     */
+    @Column({ type: 'varchar', length: 42, nullable: true })
+    address!: string | null;
 
     @Column({ type: 'varchar', length: 66 })
     nonce!: string;
@@ -36,8 +40,13 @@ export class EscrowSeat
     @Column({ type: 'timestamptz' })
     deadline!: Date;
 
-    @Column({ type: 'text' })
-    signature!: string;
+    /**
+     * The wallet's signature over the stake. Coin stakes are consented by the signed-in account
+     * pressing ready, so there is no signature and this is null. The column stays for the
+     * test-era rows.
+     */
+    @Column({ type: 'text', nullable: true })
+    signature!: string | null;
 
     @ManyToOne(() => Escrow, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'escrow_id', referencedColumnName: 'id' })

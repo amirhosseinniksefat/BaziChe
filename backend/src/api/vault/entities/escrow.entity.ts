@@ -33,8 +33,13 @@ export class Escrow
     @Column({ type: 'numeric', precision: 40, scale: 0 })
     amount!: string;
 
-    @Column({ name: 'fee_bps', type: 'smallint' })
-    feeBps!: number;
+    /**
+     * The chain fee this game was opened under, in basis points. Coin games pay no fee, so
+     * theirs is null; the column stays for the test-era rows, and the range check passes on
+     * null. It goes when the admin vault panel gets its coin version.
+     */
+    @Column({ name: 'fee_bps', type: 'smallint', nullable: true })
+    feeBps!: number | null;
 
     @Column({ type: 'varchar', length: 16 })
     state!: EscrowState;

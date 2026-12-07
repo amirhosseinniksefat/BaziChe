@@ -239,7 +239,10 @@ export function createOrderService(db: DataSource, coins: CoinService, hooks: Or
             price,
             state: 'paid' as const,
             paidAt: new Date(),
-            delivered: null
+            // `false` until the looks are actually given below: the table's
+            // `shop_orders_delivered_when` check requires `delivered` to be non-null
+            // for a paid order, so inserting `null` fails the whole purchase.
+            delivered: false
         });
         const saved = await tx.getRepository(ShopOrder).save(order);
 

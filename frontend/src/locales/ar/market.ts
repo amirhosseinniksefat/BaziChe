@@ -100,5 +100,5 @@ export const market: Pick<Dictionary, keyof typeof reference> = {
     'market.refused.market-hash': 'هذه المعاملة تخص توقّعًا آخر.',
     'market.limit.bettor': 'يمكنك وضع {bettor} ماسة على الأكثر على مباراة واحدة.',
     'market.limit.day': 'يمكنك وضع {day} ماسة على الأكثر في اليوم.',
-    'market.limit.pool': 'صندوق هذه المباراة ممتلئ.'
+    'market.limit.pool': 'صندوق هذه المباراة ممتلئ.',
 };

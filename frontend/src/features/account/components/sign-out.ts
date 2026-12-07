@@ -3,7 +3,7 @@ import { useSession } from '../stores/session.store.ts';
 import { useWallet } from '../../wallet/stores/wallet.store.ts';
 
 /** Why the app sent the reader back to the onboarding, said on that page (`pages/onboarding.page`); a sign-out of their own says nothing. */
-export type SignedOutWhy = 'ended' | 'wallet';
+export type SignedOutWhy = 'ended';
 
 const onboardingFor = (next: string | null, why?: SignedOutWhy) =>
 {
@@ -52,20 +52,7 @@ export function watchSignedOut()
         window.location.replace(onboardingFor(here(), 'ended'));
     };
 
-    const left = (address: string) =>
-    {
-        const mine = useSession().account()?.address;
-
-        if (leaving || mine === undefined || mine.toLowerCase() !== address.toLowerCase())
-        {
-            return;
-        }
-
-        leaving = true;
-        void signOut(here(), 'wallet');
-    };
-
-    const stops = [useSession().onEnded(() => void ended()), useWallet().onLeft(left)];
+    const stops = [useSession().onEnded(() => void ended())];
 
     return () =>
     {

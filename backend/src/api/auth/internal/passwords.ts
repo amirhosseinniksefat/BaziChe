@@ -68,7 +68,7 @@ export function normalizePhone(raw: string): string | null
 {
     const digits = raw.replace(/[\s\-()]/g, '');
 
-    const national = digits.startsWith('+98') ? digits.slice(3) : digits.startsWith('98') ? digits.slice(2) : digits;
+    const national = digits.startsWith('+98') ? `0${ digits.slice(3) }` : digits.startsWith('98') ? `0${ digits.slice(2) }` : digits;
 
     if (!/^09[01239]\d{8}$/.test(national))
     {

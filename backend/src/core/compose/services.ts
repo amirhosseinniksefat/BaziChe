@@ -1,11 +1,11 @@
 import { NotFoundError } from '@azerothjs/http';
 import type { DataSource } from 'typeorm';
-import { getAddress } from 'viem';
 
 import { may, ownersOf, shownOwnersOf, type Ability, type AbleTo, type GrantedRole } from '../../api/admin/admin.contract.ts';
 import { createNoticeService, createPeopleService } from '../../api/admin/index.ts';
 import { isAdminAddress } from '../../api/auth/auth.contract.ts';
-import { createIdentityService } from '../../api/auth/index.ts';
+import { createIdentityService, noopMail, noopSms } from '../../api/auth/index.ts';
+import type { CoinService } from '../../api/coins/index.ts';
 import { createCallService } from '../../api/calls/index.ts';
 import { createChatService, createFranking } from '../../api/chat/index.ts';
 import { createDeviceService } from '../../api/devices/index.ts';
@@ -26,7 +26,7 @@ import { SESSION_TTL_SECONDS } from '../http/auth.ts';
  * Every module's domain service, each built once over the one DataSource, and what is read straight
  * off them: who is staff and what they may do, what is live now, and a person as a viewer sees them.
  */
-export function createServices(db: DataSource, config: ServerConfig)
+export function createServices(db: DataSource, config: ServerConfig, deps: { coins?: CoinService } = {})
 {
     const social = createSocialService(db);
     const franking = createFranking(config.secret);
@@ -74,14 +74,18 @@ export function createServices(db: DataSource, config: ServerConfig)
 
     const identity = createIdentityService(db, {
         origin: config.origin,
-        chainId: config.chainId,
-        rpcUrl: config.rpcUrl,
-        sessionTtlSeconds: SESSION_TTL_SECONDS,
-        vault: config.vaultAddress
-    });
+        sessionTtlSeconds: SESSION_TTL_SECONDS
+    }, { coins: deps.coins, sms: noopSms, mail: noopMail });
 
-    const roleOf = (row: { address: string | null; staff_role: GrantedRole | null }) =>
-        isAdminAddress(row.address, config.adminWallet) ? 'owner' as const : row.staff_role;
+    /**
+     * The owner is the account id now that sign-in is username and password, not a wallet
+     * address: `ADMIN_USER_ID`, set to the owner's registered account id after registering.
+     * The wallet address still counts during the transition, for accounts that signed in
+     * with one — a password account has no wallet, so without the id check the owner would
+     * lose /admin the moment they re-registered.
+     */
+    const roleOf = (row: { id: string; address?: string | null; staff_role: GrantedRole | null }) =>
+        row.id === config.adminUserId || isAdminAddress(row.address ?? null, config.adminWallet) ? 'owner' as const : row.staff_role;
 
     const staffOf = async (me: string) =>
     {
@@ -90,7 +94,7 @@ export function createServices(db: DataSource, config: ServerConfig)
 
         return row === null || role === null
             ? null
-            : { id: row.id, handle: row.handle, role, address: row.address === null ? null : getAddress(row.address) };
+            : { id: row.id, handle: row.handle, role, address: null };
     };
 
     const ableTo: AbleTo = async (me: string, ability: Ability) =>

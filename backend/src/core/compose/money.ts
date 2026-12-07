@@ -1,5 +1,8 @@
 import type { DataSource } from 'typeorm';
+import { In } from 'typeorm';
 
+import { Wallet } from '../../api/auth/index.ts';
+import { createCoinService, type CoinService } from '../../api/coins/index.ts';
 import { createDonationService, donationLineOf } from '../../api/donations/index.ts';
 import { PAID_GAMES } from '../../api/games/games.contract.ts';
 import { createMarketService } from '../../api/markets/index.ts';
@@ -40,14 +43,18 @@ export interface MoneyDeps
     services: DomainServices;
     bells: Bells;
     games: Games;
+
+    /** The one coin service, shared with the identity service that grants the starting coins. Built here when absent. */
+    coins?: CoinService;
 }
 
 /**
- * What touches NuraChain: the vault's stakes, the looks shop's orders, donations and the forecast
- * markets, each over its chain client, and the reconciler and sampler that watch the books of
- * whichever of them is configured.
+ * What touches NuraChain, and what touches coins: the looks shop's orders, donations and the
+ * forecast markets, each over its chain client, and the coin vault's stakes, escrows and packs
+ * over the coin service — plus the reconciler and sampler that watch the books of whichever of
+ * them is configured. The vault's stakes no longer touch a chain at all.
  */
-export function createMoney({ db, config, live, presence, note, chains, services, bells, games }: MoneyDeps)
+export function createMoney({ db, config, live, presence, note, chains, services, bells, games, coins }: MoneyDeps)
 {
     const { chat, table, match, owners } = services;
     const { courtesy, tell, ringProfile } = bells;
@@ -61,6 +68,8 @@ export function createMoney({ db, config, live, presence, note, chains, services
         games: PAID_GAMES
     });
 
+    const coinService = coins ?? createCoinService(db);
+
     const looksShop = chains.shopChain ?? createShopChain({
         rpcUrl: config.rpcUrl,
         chainId: config.chainId,
@@ -68,7 +77,19 @@ export function createMoney({ db, config, live, presence, note, chains, services
         sellerKey: config.refereeKey
     });
 
-    const orders = createOrderService(db, looksShop, {
+    /**
+     * The owner user ids: the `.env` names wallet addresses (`owners()`), a user id is a uuid,
+     * so the wallets table resolves one to the other. Async — the shop reads it when it checks
+     * whether a look is free for the reader.
+     */
+    const ownerIds = async () =>
+    {
+        const rows = await db.getRepository(Wallet).find({ where: { address: In(owners()) }, select: { userId: true } });
+
+        return rows.map((row) => row.userId);
+    };
+
+    const orders = createOrderService(db, coinService, {
         changed: (userIds) => userIds.forEach((userId) => live?.selfChanged(userId, 'shop')),
         gifted: (gift) => courtesy('gift notice', () => tell({
             userId: gift.recipient,
@@ -78,9 +99,9 @@ export function createMoney({ db, config, live, presence, note, chains, services
             dedupeKey: `gift:${ gift.order }`
         })),
         unworn: (userId) => courtesy('profile look', () => ringProfile(userId))
-    }, owners);
+    }, ownerIds);
 
-    const stakes = createStakeService(db, vaults, {
+    const stakes = createStakeService(db, coinService, {
         begin: (escrowId) => match.begin(escrowId),
 
         async began(matchId)
@@ -161,15 +182,16 @@ export function createMoney({ db, config, live, presence, note, chains, services
     const auditors = new Map<Exclude<CheckFamily, 'contract'>, Auditor>();
     const holders = new Map<Holder, () => Promise<Books>>();
 
-    if (vaults.configured)
-    {
-        auditors.set('escrow', (ask) => stakes.audit(ask));
-        holders.set('vault', () => vaults.books());
-    }
+    // The escrow auditor is always on: coin tables always run, and it compares the escrows
+    // against the coin ledger in this same database — there is no chain book to reconcile
+    // against any more, so the vault holder is gone with it.
+    auditors.set('escrow', (ask) => stakes.audit(ask));
 
     if (looksShop.configured)
     {
-        auditors.set('order', (ask) => orders.audit(ask));
+        // No 'order' auditor: coin orders live only in this database — a purchase the store
+        // itself calls paid is credited once by the coin sweep — so there is no second book to
+        // reconcile them against. The diamond chain book is gone with the diamonds.
         holders.set('shop', () => looksShop.books());
     }
 
@@ -188,12 +210,12 @@ export function createMoney({ db, config, live, presence, note, chains, services
     const reconciler = createReconciler(db, auditors, holders, { said: (event, fields) => note?.(event, fields, 'warn') });
 
     const sampleWork = createSampler(db, {
-        vault: vaults.configured,
+        vault: true,
         shop: looksShop.configured,
         gifts: tipping.configured,
         markets: forecasts.configured,
         checks: reconciler.watching.length > 0
     });
 
-    return { vaults, looksShop, orders, stakes, donations, forecasts, markets, reconciler, sampleWork };
+    return { vaults, looksShop, orders, stakes, donations, forecasts, markets, reconciler, sampleWork, coinService };
 }

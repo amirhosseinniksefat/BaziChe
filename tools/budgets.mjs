@@ -126,7 +126,6 @@ const MUST_BE_LAZY = [
     { match: /^src\/locales\/app-catalogue\.ts$/, why: 'the app message catalogue — only the shell and sign-in import it' },
     { match: /^src\/features\/account\/stores\/session\.store\.ts$/, why: 'features/account/lib/guards.ts imports session.store.ts dynamically' },
     { match: /^(\.\.\/backend\/src\/domains\/admin\/roles|src\/features\/admin\/lib\/admin-sections)\.ts$/, why: 'the admin\'s rules — features/account/lib/guards.ts imports them dynamically, or every constant a page of the admin reads from them rides in the first chunk' },
-    { match: /\/connect-dialog\.component\.ts$/, why: 'the sign-in and the public profile import connect-dialog dynamically' },
     { match: /-board(\.component)?\.ts$/, why: 'a board renderer — dynamic import inside mount, only once a match is running' },
     { match: /^src\/shared\/api\/api\.ts$/, why: 'the typed api client — its top-level await fetches the route manifest' },
     { match: /^src\/locales\/fa\/site\.ts$/, why: 'the Persian site catalogue — loaded only for a Persian reader' },

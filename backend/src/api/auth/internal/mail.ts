@@ -23,6 +23,10 @@ import { connect as tlsConnect } from 'node:tls';
  * the sender is `resendMail` instead: the Resend HTTPS API on port 443, which Railway never
  * blocks. It is chosen whenever RESEND_API_KEY is written, ahead of SMTP; SMTP stays as the
  * sender for a future permanent server whose network allows it.
+ *
+ * A third sender, `katabumpMail`, talks to a tiny relay API on a KataBump server that
+ * sends through Gmail SMTP — the relay's network allows outbound SMTP. It is chosen
+ * first, whenever KATABUMP_MAIL_URL and KATABUMP_MAIL_KEY are both written.
  */
 export interface MailPort
 {
@@ -399,6 +403,75 @@ export interface ResendConfig
 {
     apiKey: string;
     from: string;
+}
+
+/** What the KataBump relay sender sends through: the relay URL, and the shared secret. */
+export interface KatabumpConfig
+{
+    url: string;
+    key: string;
+}
+
+/**
+ * The KataBump relay sender: one HTTPS POST to a tiny relay API running on a KataBump
+ * server, which sends the code through Gmail SMTP. Railway blocks outbound SMTP
+ * outright, but the relay's network allows it, so the code travels Railway -> HTTPS
+ * -> relay -> Gmail SMTP -> the player. The relay checks the shared secret, so only
+ * this server can ask it to send. The free KataBump server needs a manual renewal
+ * every 4 days — if it lapses, sends fail here and the log shows `[mail:katabump]`.
+ */
+export function katabumpMail(config: KatabumpConfig): MailPort
+{
+    return {
+        async sendCode(email, code)
+        {
+            const payload = JSON.stringify({ email, code, key: config.key });
+
+            try
+            {
+                await new Promise<void>((resolve, reject) =>
+                {
+                    const req = httpsRequest(`${ config.url.replace(/\/$/, '') }/send-code`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Content-Length': Buffer.byteLength(payload)
+                        },
+                        timeout: STEP_TIMEOUT_MS
+                    }, (res) =>
+                    {
+                        const chunks: Array<Buffer> = [];
+                        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                        res.on('end', () =>
+                        {
+                            const body = Buffer.concat(chunks).toString('utf8');
+                            const status = res.statusCode ?? 0;
+
+                            if (status >= 200 && status < 300)
+                            {
+                                resolve();
+                            }
+                            else
+                            {
+                                reject(new Error(`KataBump relay failed: ${ status } ${ body }`));
+                            }
+                        });
+                    });
+                    req.on('timeout', () => req.destroy(new Error('KataBump relay request timed out')));
+                    req.on('error', reject);
+                    req.write(payload);
+                    req.end();
+                });
+            }
+            catch (error)
+            {
+                // eslint-disable-next-line no-console
+                console.error(`[mail:katabump] could not send code to ${ email }: ${ smtpErrorDetail(error) }`);
+
+                throw error;
+            }
+        }
+    };
 }
 
 /**

@@ -91,11 +91,10 @@ export function loadServerConfig()
             secret: str('SESSION_SECRET', { secret: true }),
 
             /**
-             * The origin the browser actually uses. It is the SIWE `domain`/`URI`, the WebSocket
-             * origin check and the cookie's site. It is NOT derived from a request header - a
-             * header is attacker-controlled and this value decides what a signature means. In
-             * development the browser is on the dev server, so it is `DEV_ORIGIN` whatever is
-             * written here.
+             * The origin the browser actually uses. It is the WebSocket origin check and the
+             * cookie's site. It is NOT derived from a request header - a header is
+             * attacker-controlled and this value decides what a session means. In development the
+             * browser is on the dev server, so it is `DEV_ORIGIN` whatever is written here.
              */
             origin: str('PUBLIC_ORIGIN'),
 
@@ -123,20 +122,38 @@ export function loadServerConfig()
             adminWallet: optional('ADMIN_WALLET_ADDRESS'),
 
             /**
-             * Diamonds bought with money: a way to pay is open only with its merchant id and the
-             * price per Diamond both written. Zarinpal and Zibal both take Iranian bank cards
-             * through Shaparak, in rials.
+             * The one user id that may open /admin, without a wallet: the owner is found by the
+             * account id now that sign-in is username and password, not by a wallet address.
+             * Set it to the owner's registered account id after registering. The wallet address
+             * above still counts during the transition, for accounts that signed in with one.
              */
-            zarinpalMerchant: optional('ZARINPAL_MERCHANT_ID', { secret: true }),
-            zibalMerchant: optional('ZIBAL_MERCHANT', { secret: true }),
-            rialPerDiamond: optional('DIAMOND_PRICE_RIAL'),
+            adminUserId: optional('ADMIN_USER_ID'),
 
             /**
-             * `ArcadeDiamonds`, and the treasury wallet a paid order's Diamonds are sent from. Its
-             * own key, never the referee's: a leak of it costs the stock it holds, nothing more.
+             * Coins bought with money, one block per store: a store is offered only with its
+             * values written, and empty means that store is off.
+             *
+             * Myket (direct web purchase): MYKET_ACCESS_TOKEN is the token Myket issues for the
+             * app, MYKET_PUBLIC_KEY the RSA public key its invoices are signed with,
+             * MYKET_PACKAGE_NAME the app's package, and MYKET_CALLBACK_URL the URL Myket posts
+             * the invoice back to — the same URL exempted from the same-site write check in
+             * `app.ts`.
              */
-            diamondsTokenAddress: optional('DIAMONDS_TOKEN_ADDRESS'),
-            diamondsTreasuryKey: optional('DIAMONDS_TREASURY_KEY', { secret: true }),
+            myketAccessToken: optional('MYKET_ACCESS_TOKEN', { secret: true }),
+            myketPublicKey: optional('MYKET_PUBLIC_KEY'),
+            myketPackageName: optional('MYKET_PACKAGE_NAME'),
+            myketCallbackUrl: optional('MYKET_CALLBACK_URL'),
+
+            /** Cafe Bazaar (native, via Poolakey): the OAuth client and its refresh token, and the package. */
+            bazaarClientId: optional('BAZAAR_CLIENT_ID'),
+            bazaarClientSecret: optional('BAZAAR_CLIENT_SECRET', { secret: true }),
+            bazaarRefreshToken: optional('BAZAAR_REFRESH_TOKEN', { secret: true }),
+            bazaarPackageName: optional('BAZAAR_PACKAGE_NAME'),
+
+            /** Google Play (native Billing): the service account that verifies and consumes purchases. */
+            googleplayClientEmail: optional('GOOGLEPLAY_CLIENT_EMAIL'),
+            googleplayPrivateKey: optional('GOOGLEPLAY_PRIVATE_KEY', { secret: true }),
+            googleplayPackageName: optional('GOOGLEPLAY_PACKAGE_NAME'),
 
             /**
              * The proxy's ceiling on `/api` and `/ws`, in requests per minute per address. The proxy

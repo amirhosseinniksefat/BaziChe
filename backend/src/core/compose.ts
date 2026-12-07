@@ -6,8 +6,7 @@ import { createCallPort } from '../api/calls/index.ts';
 import { createChannelPort } from '../api/channels/index.ts';
 import { createChatPort } from '../api/chat/index.ts';
 import { createDevicePort } from '../api/devices/index.ts';
-import { createDiamondPort, createDiamonds, createDiamondService, type DiamondSweep } from '../api/diamonds/index.ts';
-import { createDiamondsChain } from './chain/diamonds.ts';
+import { createBazaar, createCoins, createCoinPort, createCoinService, createGooglePlay, createMyket, type CoinSweep } from '../api/coins/index.ts';
 import { createDonatePort, type DonateSweep } from '../api/donations/index.ts';
 import { createSocialPort } from '../api/friends/index.ts';
 import { createCataloguePort } from '../api/games/index.ts';
@@ -82,7 +81,7 @@ export interface Services extends Ports
         sweepShop(forMs: number): Promise<ShopSweep>;
         sweepDonations(forMs: number): Promise<DonateSweep>;
         sweepMarkets(forMs: number): Promise<MarketSweep>;
-        sweepDiamonds(forMs: number): Promise<DiamondSweep>;
+        sweepCoins(forMs: number): Promise<CoinSweep>;
 
         reconcile(forMs: number): Promise<ReconcileSweep>;
 
@@ -110,7 +109,11 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 {
     const here = (userIds: readonly string[]) => presence?.present(userIds) ?? new Set(userIds);
 
-    const services = createServices(db, config);
+    // The one coin service, built before the services that grant the starting coins at
+    // sign-up and the money that settles the shop's orders: one instance, shared.
+    const coinService = createCoinService(db);
+
+    const services = createServices(db, config, { coins: coinService });
     const bells = createBells({ db, config, live, services });
 
     // The stakes are built after the games they start, so a match that ends wakes their sweep when
@@ -119,7 +122,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 
     const games = createGames({ db, live, presence, services, bells, kick });
     const call = createCalls({ live, services, bells });
-    const money = createMoney({ db, config, live, presence, note, chains: { vault, shopChain, tipsChain, marketsChain }, services, bells, games });
+    const money = createMoney({ db, config, live, presence, note, chains: { vault, shopChain, tipsChain, marketsChain }, services, bells, games, coins: coinService });
     const sweep = createSweeps({ db, live, here, services, bells, games, kick });
 
     const {
@@ -132,17 +135,23 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
     const { vaults, looksShop, orders, stakes, donations, forecasts, markets, reconciler, sampleWork } = money;
     const { otherServers, tidy, stuckMatches, sweepTurns, sweepTables, fillSeats, fillNow } = sweep;
 
-    // Diamonds bought with money: one instance, so the API that opens and settles payments and the
-    // sweep that credits them share the same providers and the same treasury.
-    const diamonds = createDiamonds({
-        orders: createDiamondService(db),
-        chain: createDiamondsChain({ rpcUrl: config.rpcUrl, chainId: config.chainId, token: config.diamondsTokenAddress, treasuryKey: config.diamondsTreasuryKey }),
-        origin: config.origin,
-        sandbox: config.env !== 'production',
-        zarinpalMerchant: config.zarinpalMerchant,
-        zibalMerchant: config.zibalMerchant,
-        rialPerDiamond: config.rialPerDiamond,
-        note
+    // Coins bought with money: one instance, so the API that opens and settles payments and the
+    // sweep that credits them share the same providers.
+    const coins = createCoins({
+        coins: coinService,
+        myket: createMyket({
+            accessToken: config.myketAccessToken, publicKey: config.myketPublicKey,
+            packageName: config.myketPackageName, callbackUrl: config.myketCallbackUrl
+        }),
+        bazaar: createBazaar({
+            clientId: config.bazaarClientId, clientSecret: config.bazaarClientSecret,
+            refreshToken: config.bazaarRefreshToken, packageName: config.bazaarPackageName
+        }),
+        googleplay: createGooglePlay({
+            clientEmail: config.googleplayClientEmail, privateKey: config.googleplayPrivateKey,
+            packageName: config.googleplayPackageName
+        }),
+        origin: config.origin, note
     });
 
     return {
@@ -156,7 +165,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
             sweepShop: (forMs) => orders.sweep(forMs),
             sweepDonations: (forMs) => donations.sweep(forMs),
             sweepMarkets: (forMs) => markets.sweep(forMs),
-            sweepDiamonds: (forMs) => diamonds.sweep(forMs),
+            sweepCoins: (forMs) => coins.sweep(forMs),
             reconcile: (forMs) => reconciler.sweep(forMs),
             sample: sampleWork,
             waiting: () => table.waitingByGame(),
@@ -180,7 +189,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 
         catalogue: createCataloguePort({ catalogue, liveNow }),
 
-        identity: createIdentityPort({ identity, live, device, courtesy, ringRooms, notify, ringProfile, config, roleOf }),
+        identity: createIdentityPort({ identity, live, courtesy, notify, ringProfile, config, roleOf }),
 
         vault: createVaultPort({ stakes }),
 
@@ -189,7 +198,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 
         donate: createDonatePort({ donations }),
 
-        diamonds: createDiamondPort({ diamonds }),
+        coins: createCoinPort({ coins }),
 
         markets: createMarketPort({ markets }),
 

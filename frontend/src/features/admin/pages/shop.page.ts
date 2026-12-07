@@ -17,7 +17,6 @@ import Select from '../../../shared/ui/select.ts';
 import Skeleton from '../../../shared/ui/skeleton.ts';
 import { attempt } from '../../../shared/lib/attempt.ts';
 import { createGuesses, type Guess } from '../../../shared/lib/guess.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { useAddress } from '../../../shared/lib/page-param.ts';
 import { runtime } from '../../../shared/lib/runtime.ts';
 import { collectionName, itemName } from '../../shop/lib/shop.ts';
@@ -127,7 +126,7 @@ export default function ShopAdminPage()
             { value: '', label: locale.t('admin.shop.everyCollection') },
             ...SHOP_COLLECTIONS.map((one) => ({ value: one, label: collectionName(one, locale) }))
         ]);
-        const amount = (wei: string) => locale.n(nuraOf(wei), { maximumFractionDigits: 4 });
+        const amount = (coins: number) => locale.n(coins);
 
         const reread = async () =>
         {

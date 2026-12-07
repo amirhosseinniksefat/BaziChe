@@ -30,7 +30,6 @@ import { attempt } from '../../../shared/lib/attempt.ts';
 import { copyText } from '../../../shared/lib/clipboard.ts';
 import { focusFirstInvalid } from '../../../shared/lib/form.ts';
 import { createGuesses, type Guess } from '../../../shared/lib/guess.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { useAddress } from '../../../shared/lib/page-param.ts';
 import { runtime } from '../../../shared/lib/runtime.ts';
 import { itemName } from '../../shop/lib/shop.ts';
@@ -277,7 +276,7 @@ export default function PersonPage()
         const paidGames = createMemo(() => (person()?.paidGames ?? []).map((one) => ({
             id: one.id,
             game: locale.t(catalogue.byId(one.game as GameId).nameKey),
-            stake: locale.t('admin.vault.stake', { amount: locale.n(nuraOf(one.amount), { maximumFractionDigits: 4 }), seats: locale.n(one.seats) }),
+            stake: locale.t('admin.vault.stake', { amount: locale.n(one.amount), seats: locale.n(one.seats) }),
             outcome: one.state === 'settled' ? locale.t(one.won === true ? 'history.result.won' : 'history.result.lost') : locale.t(STATE_WORDS[one.state]),
             won: one.state === 'settled' && one.won === true,
             when: locale.relative(Date.parse(one.at))

@@ -7,6 +7,8 @@
 // Only the <button> branch renders a loading state; the <a> / Link branches
 // never did, and are unchanged.
 
+import { Link, type Child, type NavigateTarget, createMemo, Show, h, componentScope } from 'azerothjs';
+
 import Icon from '../icons/icon.component.ts';
 import type { IconName } from '../icons/registry.ts';
 import Spinner from './spinner.ts';

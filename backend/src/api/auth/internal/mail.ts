@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -429,9 +430,13 @@ export function katabumpMail(config: KatabumpConfig): MailPort
 
             try
             {
+                // The relay URL may be https:// (a domain) or http:// (a bare IP:port,
+                // which is what KataBump shows) — pick the matching request function.
+                const request = config.url.startsWith('https://') ? httpsRequest : httpRequest;
+
                 await new Promise<void>((resolve, reject) =>
                 {
-                    const req = httpsRequest(`${ config.url.replace(/\/$/, '') }/send-code`, {
+                    const req = request(`${ config.url.replace(/\/$/, '') }/send-code`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

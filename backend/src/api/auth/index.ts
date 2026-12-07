@@ -8,7 +8,7 @@ import { Wallet } from './entities/wallet.entity.ts';
 
 export * from './auth.contract.ts';
 export { createIdentityPort, type IdentityPortDeps } from './auth.port.ts';
-export { noopMail, resendMail, smtpMail, type MailPort, type ResendConfig, type SmtpConfig } from './internal/mail.ts';
+export { katabumpMail, noopMail, resendMail, smtpMail, type KatabumpConfig, type MailPort, type ResendConfig, type SmtpConfig } from './internal/mail.ts';
 export { noopSms, type SmsPort } from './internal/sms.ts';
 export {
     createIdentityService,

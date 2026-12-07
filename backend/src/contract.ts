@@ -13,7 +13,6 @@ export { ACTION_KINDS, outranks as adminOutranks, GRANTED_ROLES, isStaffRefusal,
 export type { Ability, ActionKind, AdminCheck, AdminChecks, AdminLive, AdminMarkets, AdminMatches, AdminNotice, AdminOverview, AdminPeople, AdminPerson, AdminPlay, AdminReport, AdminReports, AdminShop, AdminShopMoney, AdminShopOrders, AdminSystem, AdminSystemPlayer, AdminSystemPlayers, AdminTables, AdminVault, ClearPart, GrantedRole, MatchList, NoticeHours, PeopleList, ReportList, ReportOutcome, ReportStatus, SaleHours, SeasonView, StaffList, StaffLog, StaffRefusal, StaffRole, StuckKind, SuspendCategory, SuspendDays } from './api/admin/admin.contract.ts';
 
 // api/auth
-export { deviceText, signInText, verifySignature } from './api/auth/auth.contract.ts';
 export type { Account, Challenge, SessionState } from './api/auth/auth.contract.ts';
 
 // api/calls
@@ -32,9 +31,11 @@ export type { AlbumMark, ChatMessage, ConversationSummary, EpochState, FileAs, F
 export { deviceLine, namesDevice, RECOVERY_PROTOCOL, recoveryChallenge } from './api/devices/devices.contract.ts';
 export type { ArchiveList, Attestation, ConversationDevices, ConversationSigners, Device, DeviceList, PeerDevice, PeerSigner, RecoveryState } from './api/devices/devices.contract.ts';
 
-// api/diamonds
-export { bonusOf, DIAMOND_PACKS, isDiamondRefusal, isPack, METHOD_CURRENCY, PACK_BONUS_PERCENT, packPrice, PAY_METHODS, totalOf } from './api/diamonds/diamonds.contract.ts';
-export type { DiamondOffer, DiamondOrderState, DiamondOrderView, DiamondPayment, DiamondRefusal, PayCurrency, PayMethod } from './api/diamonds/diamonds.contract.ts';
+// api/coins
+export { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, bazaarVerifyInput, googleplayVerifyInput } from './api/coins/coins.contract.ts';
+export { type BazaarVerifyInput, type CoinBalance, type CoinBuyInput, type CoinDaily, type CoinHistory, type CoinOffer, type CoinOrderView, type CoinPayment, type CoinPort, type GooglePlayVerifyInput } from './api/coins/coins.contract.ts';
+export { bonusOf, COIN_ORDER_STATES, COIN_PACKS, COIN_START, COIN_STORES, dailyFor, DAILY_BASE, DAILY_MAX, DAILY_STEP, dayOf, ENTRY_LADDER, GAME_PRIZE_PER_PLAYER, houseOf, isCoinStore, isEntry, isPackSku, LEDGER_REASONS, type CoinOrderState, type CoinPack, type CoinPackSku, type CoinStore, type LedgerReason, OPEN_FOR_MS, PACK_BONUS_PERCENT, packOf, potOf, previousDay, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, STREAK_DAYS, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, totalOf, winnerShareOf } from './api/coins/coins.contract.ts';
+export { COIN_REFUSALS, type CoinRefusal, isCoinRefusal } from './api/coins/coins.contract.ts';
 
 // api/donations
 export { isDonateRefusal } from './api/donations/donations.contract.ts';
@@ -91,8 +92,9 @@ export { chairFor, CLOCK_DEFAULT, clockOf, createParties, createRegistry, guestC
 export type { ClockId, Parties, Partners, PartyInvite, PartyState, PartyView, PartyWhy, QuickAsk, TableLinkAudience, TableMoney, TableRefusal, TableSeat, TableStatus, TableSummary, VoiceScope } from './api/tables/tables.contract.ts';
 
 // api/vault
-export { cutOf, ESCROW_STATES, feeFor, MAX_STAKE_NURA, MAX_STAKE_WEI, MIN_TABLE_STAKE_WEI, potOf, shareOf, STAKE_LADDER, STAKE_STEP_WEI } from './api/vault/vault.contract.ts';
-export type { StakeTerms, VaultGame, VaultGames, VaultState } from './api/vault/vault.contract.ts';
+export { stakeQuote, vaultAmountInput, vaultBreakInput, vaultGame, vaultGames, vaultGamesQuery, vaultState, vaultTermsInput } from './api/vault/vault.contract.ts';
+export { type StakeQuote, type VaultGame, type VaultGames, type VaultPort, type VaultState } from './api/vault/vault.contract.ts';
+export { BREAK_DAYS, type BreakDays, coinOf, ELIGIBILITIES, type Eligibility, eligibilityOf, ESCROW_STATES, type EscrowState, fitsVault, LADDER_COINS, maskOf, MAX_FEE_BPS, MAX_STAKE_COINS, MAX_STAKE_NURA, MAX_STAKE_WEI, MIN_FEE_BPS, MIN_TABLE_STAKE, onLadder, seatsOfMask, STAKE_LADDER, STAKE_STEP_WEI, type VaultStanding, WEI_PER_NURA, weiOf } from './api/vault/vault.contract.ts';
 
 // engines/backgammon/backgammon.engine
 export { backgammonEngine } from './engines/backgammon/backgammon.engine.ts';

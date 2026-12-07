@@ -4,6 +4,7 @@ import type { Logger } from '@azerothjs/logger';
 import type { DataSource } from 'typeorm';
 
 import { buildApi } from './api.ts';
+import { coinCallback } from './api/coins/index.ts';
 import { FILE_REFUSALS, FILE_SEALED_MOST } from './api/chat/chat.contract.ts';
 import { VOICE_FILE_MOST, VOICE_REFUSALS } from './api/chat/chat.contract.ts';
 import { avatarFile } from './api/profile/profile.contract.ts';
@@ -100,7 +101,7 @@ export function requestLog(log: Logger): RequestLogger
 
 export function buildApp(deps: AppDeps)
 {
-    const app = new App({ observe: deps.observe, onError: watchErrors(deps.log) }).use(wellFormed).use(sameSiteWrites(deps.config.origin));
+    const app = new App({ observe: deps.observe, onError: watchErrors(deps.log) }).use(wellFormed).use(sameSiteWrites(deps.config.origin, ['/api/coins/myket/callback']));
 
     // Declared by hand rather than through `api`, because a health check that needs the typed
     // client to boot is not a health check. It answers before anything else is mounted.
@@ -130,6 +131,11 @@ export function buildApp(deps: AppDeps)
     const api = buildApi(ports);
 
     register(app, api, { prefix: '/api' });
+
+    // Myket's callback, posted by the buyer's browser as a form after the payment page: raw
+    // rather than through `api`, because the body is a form and not JSON, and the write comes
+    // from another site (exempted from the same-site rule above).
+    app.post('/api/coins/myket/callback', coinCallback(ports.coins, deps.config.origin));
 
     // The manifest the browser's typed client is built from: method and path per route,
     // projected from the same declaration registered above. `mountClient` embeds it in the

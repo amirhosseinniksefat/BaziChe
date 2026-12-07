@@ -63,6 +63,10 @@ export const vault: Pick<Dictionary, keyof typeof reference> = {
     'fair.chain.taken': 'La bóveda comprobó estas firmas al bloquear las apuestas. Los jugadores recuperaron ellos mismos sus apuestas, así que los secretos nunca se le presentaron.',
     'fair.chain.back': 'Apuestas devueltas',
     'fair.chain.giving': 'Las apuestas aún no se han devuelto.',
+    'fair.coins.title': 'The coins',
+    'fair.coins.lead': 'Each player put in {entry} coins, and each winner takes {prize} coins.',
+    'fair.coins.back': 'The game ended with no winner, so every entry went back to its player.',
+    'fair.coins.paying': 'The prize has not landed yet.',
     'fair.limits.title': 'Lo que esto no demuestra',
     'fair.limits.dice': 'El servidor conoce la semilla cuando firma el último jugador, así que aún podría negarse a bloquear una partida, y todos verían fallar el bloqueo; lo que no puede es cambiar una tirada en una partida que bloqueó. También puede calcular cada tirada antes de que se lance, así que esto demuestra que ninguna tirada se cambió, no que nadie la supiera de antemano.',
     'fair.limits.cards': 'El servidor conoce la semilla cuando firma el último jugador, así que aún podría negarse a bloquear una partida, y todos verían fallar el bloqueo; lo que no puede es cambiar una carta en una partida que bloqueó. Él reparte las cartas, así que conoce cada carta oculta mientras dura la partida, como cualquier crupier. Y ahora se puede calcular cada carta repartida en esta partida, incluidas las manos que nadie enseñó.'

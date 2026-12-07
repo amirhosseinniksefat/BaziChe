@@ -265,7 +265,7 @@ export const useDonations = createStore((): DonationsApi =>
 
         set({ donation, chainId: call.chainId });
 
-        const blocked = await readyToSend(wallet, account.address(), call.chainId);
+        const blocked = await readyToSend(wallet, call.from, call.chainId);
 
         if (blocked !== null)
         {

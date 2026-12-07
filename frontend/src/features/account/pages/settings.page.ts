@@ -5,8 +5,7 @@ import FriendRow from '../../social/components/friend-row.component.ts';
 import LanguageSwitch from '../../../shared/ui/language-switch.ts';
 import ThemePicker from '../../../shared/ui/theme-picker.ts';
 import Panel from '../../../shared/ui/panel.ts';
-import IconButton from '../../../shared/ui/icon-button.ts';
-import { copyText } from '../../../shared/lib/clipboard.ts';
+import { useDevice } from '../../../shared/stores/device.store.ts';
 import Badge from '../../../shared/ui/badge.ts';
 import Button from '../../../shared/ui/button.ts';
 import ConfirmSheet from '../../../shared/ui/confirm-sheet.ts';
@@ -23,7 +22,6 @@ import Icon from '../../../shared/icons/icon.component.ts';
 import type { IconName } from '../../../shared/icons/registry.ts';
 import DeviceNotices from '../components/device-notices.component.ts';
 import FeatureOff from '../../wallet/components/feature-off.component.ts';
-import WalletFileExport from '../../wallet/components/wallet-file-export.component.ts';
 import VoiceInputSettings from '../../calls/components/voice-input-settings.component.ts';
 import VoiceOutputSettings from '../../calls/components/voice-output-settings.component.ts';
 import { signOut } from '../components/sign-out.ts';
@@ -32,9 +30,7 @@ import { attempt } from '../../../shared/lib/attempt.ts';
 import { whyFailed } from '../../../shared/lib/failure.ts';
 import { REPORT_TONES } from '../../admin/lib/report-status.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
-import { useAccount } from '../stores/account.store.ts';
 import { useDonations } from '../../donate/stores/donations.store.ts';
-import { useDevice } from '../../../shared/stores/device.store.ts';
 import { pagingFor, visible } from '../../../shared/lib/pagination.ts';
 import { usePageParams } from '../../../shared/lib/page-param.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -63,7 +59,6 @@ export default function SettingsPage()
     return componentScope(() =>
     {
         const locale = useLocale();
-        const account = useAccount();
         const social = useSocial();
         const settings = useSettings();
         const device = useDevice();
@@ -88,7 +83,6 @@ export default function SettingsPage()
         const current = createMemo(() => settings.settings());
         const background = createMemo(() => current().background);
         const bedHint = createMemo(() => locale.t(`settings.sound.kindHint.${ current().backgroundKind }`));
-        const inBrowser = createMemo(() => account.inBrowser());
         const hear = async (notice: Notice) =>
         {
             try
@@ -377,10 +371,6 @@ export default function SettingsPage()
                                 SectionHeading({
                                     id: 'settings-safety-title',
                                     get title() { return locale.t('settings.safety'); }
-                                }),
-                                Show({
-                                    get when() { return inBrowser(); },
-                                    children: () => Panel({ stack: 'md', class: 'mb-4', children: () => WalletFileExport() })
                                 }),
                                 Panel({
                                     stack: 'md',
@@ -881,40 +871,10 @@ export default function SettingsPage()
                                         })
                                     ]
                                 })
-                            ),
-                            // The account's whole address, last on the page, in a box of its own with a copy button.
-                            Panel({
-                                stack: 'sm',
-                                children: () => [
-                                    h('span', { class: 'text-ui-sm font-semibold text-text' }, () => locale.t('settings.account.address')),
-                                    h('div', { class: 'flex items-center gap-2 rounded-control border border-line bg-sunk py-1 pe-1 ps-3' },
-                                        h('code',
-                                            {
-                                                class: 'tally min-w-0 flex-1 break-all text-ui-sm text-text rtl:text-right',
-                                                dir: 'ltr',
-                                                'data-address': true
-                                            },
-                                            () => account.address() ?? ''
-                                        ),
-                                        IconButton({
-                                            icon: 'copy',
-                                            get label() { return locale.t('wallet.address.copy'); },
-                                            variant: 'ghost',
-                                            onClick: () =>
-                                            {
-                                                const address = account.address();
-                                                if (address !== null)
-                                                {
-                                                    void copyText(address, 'wallet.address.copied', { dedupe: 'wallet.address' });
-                                                }
-                                            }
-                                        })
-                                    )
-                                ]
-                            })
                         )
                     )
                 )
+            )
             ]
         });
     });

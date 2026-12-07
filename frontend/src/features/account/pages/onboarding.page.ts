@@ -1,9 +1,11 @@
-import { componentScope, createMemo, createSignal, onMount, Show, useHead, useNavigate, useQuery, type MountNode } from 'azerothjs';
+import { componentScope, createMemo, createSignal, useHead, useNavigate, useQuery } from 'azerothjs';
 
 import '../../../shared/icons/all.ts';
 import { shrinkPicture } from '../../../shared/lib/picture.ts';
+import { client } from '../../../shared/api/api.ts';
 import Action from '../../../shared/ui/action.ts';
 import Alert from '../../../shared/ui/alert.ts';
+import Button from '../../../shared/ui/button.ts';
 import Card from '../../../shared/ui/card.ts';
 import Img from '../../../shared/ui/img.ts';
 import LanguageSwitch from '../../../shared/ui/language-switch.ts';
@@ -13,12 +15,13 @@ import Screen from '../../../shared/ui/screen.ts';
 import Stack from '../../../shared/ui/stack.ts';
 import TextField from '../../../shared/ui/text-field.ts';
 import '../../../locales/app-catalogue.ts';
+import '../../../locales/auth-catalogue.ts';
 import type { MessageKey } from '../../../locales/en.ts';
 import type { SignedOutWhy } from '../components/sign-out.ts';
 import { safeNext } from '../lib/guards.ts';
 import { useAccount } from '../stores/account.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
-import { useWallet } from '../../wallet/stores/wallet.store.ts';
+import { useSession } from '../stores/session.store.ts';
 
 /** The starter faces in `public/faces`. The first is chosen to begin with. */
 export const FACES = ['hoodie', 'white-hoodie'] as const;
@@ -26,7 +29,7 @@ export const FACES = ['hoodie', 'white-hoodie'] as const;
 type Face = typeof FACES[number];
 
 /** What the page says when the app sent the reader back here, by the `why` a sign-out left in the address. */
-const WHY: Record<SignedOutWhy, MessageKey> = { ended: 'wallet.ended', wallet: 'wallet.left' };
+const WHY: Record<SignedOutWhy, MessageKey> = { ended: 'wallet.ended' };
 
 const whyOf = (value: unknown) => (typeof value === 'string' && Object.hasOwn(WHY, value) ? WHY[value as SignedOutWhy] : null);
 
@@ -40,22 +43,20 @@ const pictureSrc = (face: Face) => `/faces/${ face }.webp`;
 /**
  * Where somebody who is not signed in lands: a face, a name, and they are in.
  *
- * Start makes a browser wallet (the key this browser keeps, `lib/browser-wallet.ts`) and writes the name
- * and the chosen face as its profile, through the same upload and profile routes the profile
- * sheet uses, so nothing about an account made here differs from one made through the wallet dialog.
+ * Start is the guest way in — a display name, no form — so it alone glows, with the device-only
+ * line under it. The server creates the guest account and signs it in; the name and the chosen
+ * face are written as its profile, through the same upload and profile routes the profile sheet
+ * uses, so nothing about an account made here differs from one made anywhere else.
  *
- * One browser is one account. The key is kept until the browser's data is cleared, signing out
- * included, so a browser that already holds one never makes another: Start signs that account back
- * in and gives it the name and face chosen here, so somebody who signed out and comes back through
- * this page leaves it as what they just picked. Load account is the way back in without renaming.
+ * One browser is one account only while the session lasts: the guest account lives on this
+ * device until registration, which is what makes it portable. Signing in (username and password)
+ * and registering are the ways back in with a name that works on every device.
  *
  * The page does not sign that account in by itself as it opens: a sign-out lands here, and it has
  * to stay signed out until the person presses Start.
  *
  * It is also the way back in. A sign-out, an ended session and a page under `/app` opened without one
- * all land here, with `next` (where to go once in) and `why` (said in a note) in the address. Load
- * account opens the account dialog (`components/connect-dialog`) on connecting a wallet app; its other
- * tabs take the wallet's words, its private key, or the account's .zip file and its password.
+ * all land here, with `next` (where to go once in) and `why` (said in a note) in the address.
  *
  * The page is built only from `shared/ui`'s pieces, in the app's own colours: no element and no class
  * of its own (the UI layer rule in `frontend-ui`).
@@ -66,37 +67,19 @@ export default function OnboardingPage()
     {
         const locale = useLocale();
         const account = useAccount();
-        const wallet = useWallet();
+        const session = useSession();
         const { navigate } = useNavigate();
         const query = useQuery();
         const why = createMemo(() => whyOf(query().why));
         /** Where the reader goes once in: the `/app` page that sent them here, or Home. */
         const onward = () => navigate(safeNext(query().next), { replace: true });
 
-        /**
-         * The wallet dialog, fetched the first time Load account is pressed: the wallet code it pulls
-         * in is for the few who come back with an account, not for everyone who lands here.
-         *
-         * Held in a plain `let` with a separate flag, because a setter treats a bare function as an
-         * updater - assigning a component into a signal CALLS it with the previous value.
-         */
-        let Dialog: ((props: { close: () => void; navigate: (to: string) => void }) => MountNode) | null = null;
-        const [dialogOpen, setDialogOpen] = createSignal(false);
-        const [dialogLoaded, setDialogLoaded] = createSignal(false);
-        const openDialog = () =>
+        /** The sign-in and register pages, keeping the `next` this page was sent with. */
+        const nexted = (path: string) =>
         {
-            setDialogOpen.set(true);
-
-            if (dialogLoaded())
-            {
-                return;
-            }
-
-            void import('../components/connect-dialog.component.ts').then((module) =>
-            {
-                Dialog = module.default;
-                setDialogLoaded.set(true);
-            });
+            const next = query().next;
+            const one = Array.isArray(next) ? next[0] : next;
+            return one === undefined || one === '' ? path : `${ path }?next=${ encodeURIComponent(one) }`;
         };
 
         // 'own' is a picture brought from the device, already squared and shrunk, kept in `own`.
@@ -130,8 +113,6 @@ export default function OnboardingPage()
 
         useHead({ title: () => `${ locale.t('onboarding.title') } · ${ locale.t('brand.name') }` });
 
-        onMount(() => wallet.start());
-
         const start = async (event: Event) =>
         {
             event.preventDefault();
@@ -154,15 +135,15 @@ export default function OnboardingPage()
 
             try
             {
-                const established = await wallet.connectInBrowser();
+                const state = await client.auth.guest({ input: { name: name().trim() } });
 
-                if (established === null)
+                if (state.account === undefined)
                 {
                     setFailed.set(true);
                     return;
                 }
 
-                account.adoptWallet(established);
+                session.establish(state.account);
 
                 const chosen = face();
                 const mine = own();
@@ -171,7 +152,7 @@ export default function OnboardingPage()
                     : (await shrinkPicture(await fetch(pictureSrc(chosen === 'own' ? FACES[0] : chosen)).then((response) => response.blob()))).data;
                 const avatar = await account.uploadAvatar(data);
 
-                await account.setProfile({ displayName: name().trim(), bio: established.bio, avatar });
+                await account.setProfile({ displayName: name().trim(), bio: state.account.bio, avatar });
                 onward();
             }
             catch
@@ -200,7 +181,7 @@ export default function OnboardingPage()
                 // The emblem over the wordmark, one drawing in the brand's own colours.
                 Img({ src: '/images/onboarding.svg', get alt() { return locale.t('brand.name'); }, width: 290, height: 233, size: 'md' }),
 
-                // Why the app sent the reader back here: a session that ended, or a wallet that left.
+                // Why the app sent the reader back here: a session that ended.
                 Alert({ look: 'note', get show() { return why() !== null; }, get text() { const said = why(); return said === null ? '' : locale.t(said); } }),
 
                 Card({
@@ -253,7 +234,7 @@ export default function OnboardingPage()
                         Stack({
                             gap: 2,
                             children: [
-                                // Start is the screen's one primary action, so it alone glows.
+                                // Start is the guest way in — no form — so it alone glows, with the device-only line under it.
                                 Action({
                                     look: 'primary',
                                     size: 'lg',
@@ -261,17 +242,9 @@ export default function OnboardingPage()
                                     submit: true,
                                     glass: true,
                                     get busy() { return busy(); },
-                                    children: () => locale.t('onboarding.start')
+                                    children: () => locale.t('auth.guest.enter')
                                 }),
-                                Action({
-                                    look: 'ghost',
-                                    size: 'lg',
-                                    block: true,
-                                    glass: true,
-                                    get disabled() { return busy(); },
-                                    onClick: openDialog,
-                                    children: () => locale.t('onboarding.load')
-                                })
+                                Alert({ look: 'line', center: true, get show() { return true; }, get text() { return locale.t('auth.guest.note'); } })
                             ]
                         }),
 
@@ -279,9 +252,25 @@ export default function OnboardingPage()
                     ]
                 }),
 
-                Show({
-                    get when() { return dialogOpen() && dialogLoaded(); },
-                    children: () => Dialog!({ close: () => setDialogOpen.set(false), navigate: () => onward() })
+                Stack({
+                    gap: 2,
+                    children: [
+                        // Username and password, and registering: the ways in with a name that works on every device.
+                        Button({
+                            variant: 'ghost',
+                            size: 'lg',
+                            block: true,
+                            onClick: () => navigate(nexted('/sign-in')),
+                            children: () => locale.t('auth.signIn.title')
+                        }),
+                        Button({
+                            variant: 'ghost',
+                            size: 'lg',
+                            block: true,
+                            onClick: () => navigate(nexted('/register')),
+                            children: () => locale.t('auth.register.title')
+                        })
+                    ]
                 })
             ]
         });

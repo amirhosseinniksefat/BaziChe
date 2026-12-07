@@ -7,9 +7,12 @@ import Tabs from '../../../shared/ui/tabs.ts';
 import ProfileSheet from '../components/profile-sheet.component.ts';
 import EmptyState from '../../../shared/ui/empty-state.ts';
 import IconButton from '../../../shared/ui/icon-button.ts';
+import Button from '../../../shared/ui/button.ts';
+import Panel from '../../../shared/ui/panel.ts';
 import LazyCollection from '../../shop/components/lazy-collection.component.ts';
 import { copyText } from '../../../shared/lib/clipboard.ts';
 import { sectionsFor } from '../../admin/lib/admin-sections.ts';
+import '../../../locales/auth-catalogue.ts';
 
 import { useAccount } from '../stores/account.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -66,6 +69,15 @@ export default function MePage()
             await copyText(link, 'me.shared');
         };
         const staffed = createMemo(() => sectionsFor(session.account()?.staff ?? null).length > 0);
+
+        /**
+         * A guest is an account with no email yet: guest entry made it on this device,
+         * and registration has not happened. A registered account always has an email.
+         */
+        const guest = createMemo(() => session.signedIn() && session.account()?.email === undefined);
+
+        /** A guest who converted but has not verified the email yet: the account exists, but it is not activated. */
+        const unverified = createMemo(() => session.signedIn() && session.account()?.email !== undefined && session.account()?.emailVerified === false);
 
         return Page({
             get label() { return locale.t('app.nav.profile'); },
@@ -128,6 +140,58 @@ export default function MePage()
                                 })
                             );
                         }
+                    }),
+                    // A converted guest whose email is not verified yet: the account is not
+                    // activated until the code is entered, and the verify page is where it goes.
+                    Show({
+                        get when() { return unverified(); },
+                        children: () => Panel({
+                            stack: 'sm',
+                            class: '@2xl:flex-row @2xl:items-center @2xl:justify-between',
+                            children: () => [
+                                h('div', { class: 'flex min-w-0 flex-col gap-1' },
+                                    h('span', { class: 'text-ui-md font-semibold text-text' },
+                                        () => locale.t('auth.verifyEmail.title')
+                                    ),
+                                    h('span', { class: 'text-ui-sm text-muted' },
+                                        () => locale.t('auth.verifyEmail.lead', { email: session.account()?.email ?? '' })
+                                    )
+                                ),
+                                Button({
+                                    variant: 'outline',
+                                    leading: 'mail',
+                                    to: `/verify-email?email=${ encodeURIComponent(session.account()?.email ?? '') }`,
+                                    class: 'w-full @2xl:w-auto',
+                                    children: () => locale.t('auth.verifyEmail.go')
+                                })
+                            ]
+                        })
+                    }),
+                    // A guest completes registration here: the same form upgrades the account
+                    // in place, and the سکه and the looks carry over to it.
+                    Show({
+                        get when() { return guest(); },
+                        children: () => Panel({
+                            stack: 'sm',
+                            class: '@2xl:flex-row @2xl:items-center @2xl:justify-between',
+                            children: () => [
+                                h('div', { class: 'flex min-w-0 flex-col gap-1' },
+                                    h('span', { class: 'text-ui-md font-semibold text-text' },
+                                        () => locale.t('auth.convert.title')
+                                    ),
+                                    h('span', { class: 'text-ui-sm text-muted' },
+                                        () => locale.t('auth.convert.note')
+                                    )
+                                ),
+                                Button({
+                                    variant: 'outline',
+                                    leading: 'key',
+                                    to: '/register?next=/app/me',
+                                    class: 'w-full @2xl:w-auto',
+                                    children: () => locale.t('auth.convert.title')
+                                })
+                            ]
+                        })
                     }),
                     h('div',
                         {

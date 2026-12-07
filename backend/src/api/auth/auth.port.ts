@@ -1,11 +1,7 @@
-import { BadRequestError, ConflictError } from '@azerothjs/http';
 import type { ServerConfig } from '../../core/env.ts';
 import { readSessionToken } from '../../core/http/auth.ts';
 import type { WriteListener } from '../../core/realtime/live.ts';
 import type { GrantedRole, StaffRole } from '../admin/admin.contract.ts';
-import { isDeviceId } from '../devices/index.ts';
-import { namesDevice } from '../devices/devices.contract.ts';
-import type { createDeviceService } from '../devices/index.ts';
 import type { createNotifyService } from '../notifications/index.ts';
 import { worn, type ProfileLooks } from '../shop/shop.contract.ts';
 import type { createIdentityService } from './auth.service.ts';
@@ -16,17 +12,15 @@ export interface IdentityPortDeps
 {
     identity: ReturnType<typeof createIdentityService>;
     live?: WriteListener;
-    device: ReturnType<typeof createDeviceService>;
     courtesy: (what: string, run: () => Promise<void>) => Promise<void>;
-    ringRooms: (userId: string) => Promise<void>;
     notify: ReturnType<typeof createNotifyService>;
     ringProfile: (userId: string) => Promise<void>;
     config: ServerConfig;
-    roleOf: (row: { address: string | null; staff_role: GrantedRole | null }) => StaffRole | null;
+    roleOf: (row: { id: string; address?: string | null; staff_role: GrantedRole | null }) => StaffRole | null;
 }
 
 /** The identity port: signing in and out, the session's account, and changing one's own profile. */
-export function createIdentityPort({ identity, live, device, courtesy, ringRooms, notify, ringProfile, config, roleOf }: IdentityPortDeps): IdentityPort
+export function createIdentityPort({ identity, live, courtesy, notify, ringProfile, config, roleOf }: IdentityPortDeps): IdentityPort
 {
     // Secure cookies require TLS, and the browser silently drops a Secure cookie on plain http -
     // which in development is every request. Decided from configuration, never from a header a
@@ -40,7 +34,10 @@ export function createIdentityPort({ identity, live, device, courtesy, ringRooms
         avatar: string | null;
         hue: number;
         is_minor: boolean;
-        address: string | null;
+        email: string | null;
+        email_verified_at: Date | null;
+        phone: string | null;
+        phone_verified_at: Date | null;
         created_at: Date;
         staff_role: GrantedRole | null;
     } & ProfileLooks): Account =>
@@ -56,7 +53,10 @@ export function createIdentityPort({ identity, live, device, courtesy, ringRooms
             hue: row.hue,
             isMinor: row.is_minor,
             joinedAt: row.created_at.toISOString(),
-            address: row.address ?? undefined,
+            ...(row.email === null ? {} : { email: row.email }),
+            emailVerified: row.email_verified_at !== null,
+            ...(row.phone === null ? {} : { phone: row.phone }),
+            phoneVerified: row.phone_verified_at !== null,
             ...(role === null ? {} : { staff: role }),
             ...worn('deco', row.deco),
             ...worn('nameplate', row.nameplate),
@@ -94,39 +94,46 @@ export function createIdentityPort({ identity, live, device, courtesy, ringRooms
             return row === null ? null : present(row);
         },
 
-        async challenge(address, deviceId)
+        async signUpAsGuest(input)
         {
-            if (deviceId !== undefined && !isDeviceId(deviceId))
-            {
-                throw new BadRequestError('That is not a device id.');
-            }
-            const named = deviceId !== undefined && !(await device.liveFor(address, deviceId)) ? deviceId : undefined;
-            return identity.challenge(address, named);
+            const result = await identity.signUpAsGuest(input);
+            const row = await identity.profileFor(result.principal.userId);
+            return { token: result.token, account: present(row!) };
         },
 
-        async signInWithWallet(input)
+        async signUpWithPassword(input)
         {
-            const result = await identity.signInWithWallet(input);
-            const { userId, sessionId } = result.principal;
+            const registered = await identity.signUpWithPassword(input);
+            return { account: present(registered.account), email: registered.email };
+        },
 
-            if (input.device !== undefined && namesDevice(result.proof.message, input.device.id))
-            {
-                try
-                {
-                    await device.enrol(userId, sessionId, { ...input.device, userAgent: input.userAgent }, result.proof);
-                    await ringRooms(userId);
-                }
-                catch (error)
-                {
-                    if (!(error instanceof ConflictError))
-                    {
-                        throw error;
-                    }
-                }
-            }
-
-            const row = await identity.profileFor(userId);
+        async signInWithPassword(input)
+        {
+            const result = await identity.signInWithPassword(input);
+            const row = await identity.profileFor(result.principal.userId);
             return { token: result.token, account: present(row!) };
+        },
+
+        async requestEmailCode(email)
+        {
+            return identity.requestEmailCode(email);
+        },
+
+        async verifyEmail(input)
+        {
+            const result = await identity.verifyEmail(input);
+            const row = await identity.profileFor(result.principal.userId);
+            return { token: result.token, account: present(row!) };
+        },
+
+        async requestPhoneCode(userId, phone)
+        {
+            return identity.requestPhoneCode(userId, phone);
+        },
+
+        async verifyPhone(userId, phone, code)
+        {
+            return identity.verifyPhone(userId, phone, code);
         },
 
         async signOut(sessionId)

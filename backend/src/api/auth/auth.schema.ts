@@ -5,7 +5,10 @@ import { string } from '../../core/lib/wire.ts';
 /**
  * The signed-in account, as the browser sees it.
  *
- * Every account signed a challenge with a wallet key, which is the only way an identity exists.
+ * An account signs in with a username and password, or enters as a guest: which way it was
+ * created is not the browser's business, and the account it sees is the same either way. There
+ * is no wallet sign-in any more — the wallet login was removed, and an account made with one
+ * cannot sign in (it re-registers as a username-and-password account).
  */
 export const account = object({
     id: string(),
@@ -17,12 +20,19 @@ export const account = object({
     isMinor: boolean(),
     joinedAt: string().optional(),
 
-    /**
-     * The wallet this account signs in with. Absent only while the link is being written - the
-     * UI renders it as "no wallet linked" rather than assuming.
-     */
-    address: string().optional(),
+    /** The email address, as registered. Absent for a guest, who has not registered yet. */
+    email: string().optional(),
+
+    /** Whether the email was proven by the activation code. A registered account is false until it is. */
+    emailVerified: boolean(),
+
     staff: enumOf(STAFF_ROLES).optional(),
+
+    /** The Iranian mobile number, as the player typed it at registration. Absent until one is set. */
+    phone: string().optional(),
+
+    /** Whether the number was proven by a code. The shop shows it, so a purchase is never made on an unverified number by mistake. */
+    phoneVerified: boolean(),
 
     /** Present while the shop is open here, so every door to it is drawn without asking. */
 
@@ -46,11 +56,13 @@ export const sessionState = object({
     ended: enumOf(['revoked']).optional()
 });
 
-export const challengeInput = object({ address: string(), device: string({ max: 22 }).optional() });
+/** Entering as a guest: the display name the account is created under. */
+export const guestInput = object({ name: string() });
 
 /**
- * The exact bytes to sign. The client renders them for the wallet and never composes its own -
- * every field is a claim the server relies on when it verifies.
+ * A challenge: a nonce and the exact bytes to sign. No sign-in route uses this any more — the
+ * wallet login is gone — but the devices module does: enrolling a device signs this challenge,
+ * so the shape stays here and devices import it.
  */
 export const challenge = object({
     nonce: string(),
@@ -58,18 +70,49 @@ export const challenge = object({
     expiresAt: string()
 });
 
-export const walletSignIn = object({
-    address: string(),
-    nonce: string(),
-    signature: string(),
-    providerRdns: string().optional(),
-
-    device: object({
-        id: string({ max: 22 }),
-        exchangeKey: string({ max: 512 }),
-        signingKey: string({ max: 512 }),
-        label: string({ trim: true, max: 64 })
-    }).optional()
+/**
+ * Registration: a username, a password typed twice, an email address, an Iranian mobile number,
+ * and the 18-or-older confirmation.
+ *
+ * The username is the handle, claimed against the unique index exactly as `/handle` claims one;
+ * the phone is normalized server-side (`0912…` and `+98912…` are the same number) and must be
+ * free; the email is normalized to lower case and must be free too. Length and shape are checked
+ * in the service, where the refusal can say which field failed.
+ */
+export const registerInput = object({
+    handle: string(),
+    password: string(),
+    passwordConfirm: string(),
+    email: string(),
+    phone: string(),
+    adult: boolean()
 });
+
+/** What registration answers: the account, and where the activation code went. No session yet. */
+export const emailCodeResult = object({ sentTo: string(), expiresAt: string() });
+
+export const registerResult = object({ account, email: emailCodeResult });
+
+/** A password sign-in: the username, or the phone number, and the password. */
+export const passwordSignIn = object({
+    login: string(),
+    password: string()
+});
+
+/** Asking for an activation code for an email. */
+export const emailCodeInput = object({ email: string() });
+
+/** Answering it: the email and the six digits. */
+export const emailVerifyInput = object({ email: string(), code: string() });
+
+/** Asking for a verification code for a number. */
+export const phoneCodeInput = object({ phone: string() });
+
+/** Answering it: the number and the six digits. */
+export const phoneVerifyInput = object({ phone: string(), code: string() });
+
+export const phoneCodeResult = object({ sentTo: string(), expiresAt: string() });
+
+export const phoneVerifyResult = object({ verified: boolean() });
 
 export const signOutResult = object({ ended: number() });

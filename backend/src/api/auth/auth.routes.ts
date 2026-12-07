@@ -1,7 +1,7 @@
 import { feature, reply } from '@azerothjs/http/api';
 import { clearSessionCookie, readSessionToken, sessionCookie, type SessionGuard } from '../../core/http/auth.ts';
 import { avatarInput, avatarResult, handleInput, handleResult, profileInput } from '../profile/profile.contract.ts';
-import { account, challenge, challengeInput, sessionState, signOutResult, walletSignIn } from './auth.schema.ts';
+import { account, emailCodeInput, emailCodeResult, emailVerifyInput, guestInput, passwordSignIn, phoneCodeInput, phoneCodeResult, phoneVerifyInput, phoneVerifyResult, registerInput, registerResult, sessionState, signOutResult } from './auth.schema.ts';
 import type { IdentityPort } from './auth.types.ts';
 
 export function authRoutes(ports: { identity: IdentityPort }, session: SessionGuard)
@@ -44,35 +44,130 @@ export function authRoutes(ports: { identity: IdentityPort }, session: SessionGu
             }),
 
             /**
-             * Issues the challenge a wallet must sign.
-             *
-             * POST, not GET: it writes a nonce row. A GET that mutates is a GET a browser will
-             * happily prefetch.
+             * Entering as a guest: a display name, and the account is created on this device and
+             * signed in at once, with the starting coins. No password, no phone, no email yet.
+             * The guest converts to a registered account later, on `/register`, keeping the same
+             * user id — coins, looks, tables and friends all stay.
              */
-            challenge: routes.post(
-                '/challenge',
-                { input: challengeInput, output: challenge },
-                (context) => ports.identity.challenge(context.input.address, context.input.device)
-            ),
-
-            /** Verifies the signature, burns the nonce, and sets the session cookie. */
-            wallet: routes.post(
-                '/wallet',
-                { input: walletSignIn, output: sessionState },
+            guest: routes.post(
+                '/guest',
+                { input: guestInput, output: sessionState },
                 async (context) =>
                 {
-                    const established = await ports.identity.signInWithWallet({
-                        address: context.input.address,
-                        nonce: context.input.nonce,
-                        signature: context.input.signature,
-                        providerRdns: context.input.providerRdns,
-                        userAgent: context.request.headers.get('user-agent') ?? '',
-                        device: context.input.device
+                    const established = await ports.identity.signUpAsGuest({
+                        name: context.input.name,
+                        userAgent: context.request.headers.get('user-agent') ?? ''
                     });
 
                     return reply(200, { account: established.account }, {
                         'set-cookie': sessionCookie(established.token, ports.identity.secureCookies)
                     });
+                }
+            ),
+
+            /**
+             * Registration: a username, a password typed twice, an email address, an Iranian
+             * mobile number, and the 18-or-older confirmation. Creates the account and sends the
+             * activation code to the email — the account signs in only when the code is verified
+             * (`/email/verify`), so this route sets NO cookie.
+             *
+             * A guest converts here too: when the caller is already signed in as a guest, the
+             * same request upgrades that guest account in place (same user id — coins, looks,
+             * tables and friends all stay) instead of creating a second account. The route stays
+             * unguarded; `principal` is null for a signed-out caller, and the service only
+             * converts a guest (no password_hash) — a registered account is never overwritten.
+             */
+            register: routes.post(
+                '/register',
+                { input: registerInput, output: registerResult },
+                async (context) =>
+                {
+                    const principal = await ports.identity.principal(context.request);
+                    const registered = await ports.identity.signUpWithPassword({
+                        handle: context.input.handle,
+                        password: context.input.password,
+                        passwordConfirm: context.input.passwordConfirm,
+                        email: context.input.email,
+                        phone: context.input.phone,
+                        adult: context.input.adult,
+                        userAgent: context.request.headers.get('user-agent') ?? '',
+                        me: principal?.userId
+                    });
+
+                    return { account: registered.account, email: registered.email };
+                }
+            ),
+
+            /** Signs in with a username (or phone number) and a password. */
+            signIn: routes.post(
+                '/sign-in',
+                { input: passwordSignIn, output: sessionState },
+                async (context) =>
+                {
+                    const established = await ports.identity.signInWithPassword({
+                        login: context.input.login,
+                        password: context.input.password,
+                        userAgent: context.request.headers.get('user-agent') ?? ''
+                    });
+
+                    return reply(200, { account: established.account }, {
+                        'set-cookie': sessionCookie(established.token, ports.identity.secureCookies)
+                    });
+                }
+            ),
+
+            /**
+             * Sends (again) the activation code to an email that holds an unverified account.
+             * Unguarded — the caller has no session yet — and it answers the same shape whether
+             * a code was sent or not, so the answer never says whether an email holds an account.
+             */
+            emailCode: routes.post(
+                '/email/code',
+                { input: emailCodeInput, output: emailCodeResult },
+                (context) => ports.identity.requestEmailCode(context.input.email)
+            ),
+
+            /**
+             * Checks the activation code, marks the email verified, and signs the account in.
+             * This is the step that activates a registered account.
+             */
+            emailVerify: routes.post(
+                '/email/verify',
+                { input: emailVerifyInput, output: sessionState },
+                async (context) =>
+                {
+                    const established = await ports.identity.verifyEmail({
+                        email: context.input.email,
+                        code: context.input.code,
+                        userAgent: context.request.headers.get('user-agent') ?? ''
+                    });
+
+                    return reply(200, { account: established.account }, {
+                        'set-cookie': sessionCookie(established.token, ports.identity.secureCookies)
+                    });
+                }
+            ),
+
+            /**
+             * Sends a verification code to the caller's number. Guarded: a code is only ever
+             * sent for the account that is signed in, and only to the number that account holds.
+             * SMS verification is optional and post-registration — the signup code goes to the
+             * email instead.
+             */
+            phoneCode: routes.with(session).post(
+                '/phone/code',
+                { input: phoneCodeInput, output: phoneCodeResult },
+                (context) => ports.identity.requestPhoneCode(context.principal.userId, context.input.phone)
+            ),
+
+            /** Checks the code, and marks the number verified when it matches. */
+            phoneVerify: routes.with(session).post(
+                '/phone/verify',
+                { input: phoneVerifyInput, output: phoneVerifyResult },
+                async (context) =>
+                {
+                    const verified = await ports.identity.verifyPhone(context.principal.userId, context.input.phone, context.input.code);
+                    return { verified };
                 }
             ),
 

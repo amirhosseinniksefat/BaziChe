@@ -3,7 +3,6 @@ import { Link, untrack, createMemo, createSignal, createEffect, h, Show, For, co
 import Button from '../../../shared/ui/button.ts';
 import Panel from '../../../shared/ui/panel.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
-import { explorerTx, nuraOf } from '../../wallet/lib/nura.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
 import { useCatalogue } from '../stores/catalogue.store.ts';
@@ -11,7 +10,7 @@ import type { GameId } from '../../../shared/data/games.ts';
 import { playersOf, scoreOf, type MatchPlayer } from '../../../engine/core/match.ts';
 import type { MatchView, TableMoney } from '../../../shared/api/api.ts';
 import type { Staked } from './boards.ts';
-import { potOf, shareOf } from '../../../../../backend/src/contract.ts';
+import { prizeFor, winnerShareOf } from '../../../../../backend/src/contract.ts';
 import { resultWord } from './plate-tag.ts';
 
 const PAYING = new Set(['settling', 'settled', 'refunding', 'refunded', 'reclaimed']);
@@ -137,26 +136,17 @@ export default function MatchResult(props: { match: MatchView; mine?: number; st
                 return locale.t(money()!.state === 'refunded' ? 'match.money.refunded' : 'match.money.refunding');
             }
 
-            const amount = BigInt(stake.amount);
-
             if (!payees().includes(props.mine))
             {
-                return locale.t('match.money.lost', { amount: locale.n(nuraOf(amount), { maximumFractionDigits: 4 }) });
+                return locale.t('match.money.lost', { amount: locale.n(stake.amount) });
             }
 
-            const share = shareOf(potOf(amount, props.match.players.length), money()!.feeBps, payees().length);
+            const share = winnerShareOf(props.match.players.length, payees().length, prizeFor(props.match.game));
 
-            return locale.t(money()!.state === 'settled' ? 'match.money.won' : 'match.money.winning', { amount: locale.n(nuraOf(share), { maximumFractionDigits: 4 }) });
+            return locale.t(money()!.state === 'settled' ? 'match.money.won' : 'match.money.winning', { amount: locale.n(share) });
         })());
         const moneyShown = createMemo(() => moneyLine() !== '');
         const checkTo = createMemo(() => `/app/me/wallet/check/${ props.match.id }`);
-        const moneyLink = createMemo(() =>
-        {
-            const moneyNow = money();
-            return moneyNow?.closeTx === undefined || props.stake === undefined
-                ? null
-                : explorerTx(props.stake.chainId, moneyNow.closeTx);
-        });
         const moved = (player: MatchPlayer) =>
             player.ratingAfter === undefined || player.ratingBefore === undefined
                 ? null
@@ -281,18 +271,6 @@ export default function MatchResult(props: { match: MatchView; mine?: number; st
                         },
                         Icon({ name: 'coins', get size() { return 15; }, class: 'shrink-0' }),
                         h('span', { class: 'min-w-0' }, () => moneyLine()),
-                        Show({
-                            get when() { return moneyLink(); },
-                            children: (href) => h('a',
-                                {
-                                    class: 'font-semibold text-accent hover:underline',
-                                    target: '_blank',
-                                    rel: 'noopener noreferrer',
-                                    href: () => href()
-                                },
-                                () => locale.t('vault.tx')
-                            )
-                        })
                     )
                 }),
                 Show({

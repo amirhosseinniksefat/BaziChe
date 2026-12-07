@@ -1,13 +1,12 @@
 import { createResource, createSignal, createMemo, h, Show, For, componentScope } from 'azerothjs';
 
 import { sideOf } from '../../../../../backend/src/contract.ts';
-import { feeFor, potOf, shareOf } from '../../../../../backend/src/contract.ts';
+import { prizeFor, winnerShareOf } from '../../../../../backend/src/contract.ts';
 import type { TableSummary } from '../../../shared/api/api.ts';
 import { client } from '../../../shared/api/api.ts';
 import { HEIGHT, WIDTH } from '../../../engine/backgammon/backgammon-layout.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { attempt } from '../../../shared/lib/attempt.ts';
-import { explorerTx, nuraOf } from '../../wallet/lib/nura.ts';
 import { looking } from '../lib/looking.ts';
 import { whyRefused } from '../lib/open-table.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
@@ -55,7 +54,6 @@ export default function LobbyPanel(props: {
         const overlay = useOverlay();
         const toasts = useToasts();
         const vaults = useVault();
-        const [signing, setSigning] = createSignal(false);
         const [filling, setFilling] = createSignal(false);
         const me = createMemo(() => lobby.me());
         const mine = createMemo(() => props.table.mine === undefined
@@ -114,46 +112,28 @@ export default function LobbyPanel(props: {
             return !seated() && emptyNow > 0 ? locale.plural('play.lobby.emptySeats', emptyNow) : '';
         });
         const held = createMemo(() => vaults.state());
-        const vaultFee = createMemo(() =>
-        {
-            const heldNow = held();
-            return heldNow !== null && heldNow.configured ? feeFor(heldNow, props.table.game) : 0;
-        });
-        const chainId = createMemo(() =>
-        {
-            const heldNow = held();
-            return heldNow !== null && heldNow.configured ? heldNow.chainId : 0;
-        });
         const staked = createMemo(() =>
         {
             const heldNow = held();
             return stakedOf(
                 props.table,
-                vaultFee(),
-                chainId(),
-                heldNow !== null && heldNow.configured ? heldNow.balances?.free : undefined
+                heldNow !== null && heldNow.configured ? heldNow.balances?.coins : undefined
             );
         });
         const paid = createMemo(() => props.table.stake !== undefined);
         const short = createMemo(() => seated() && mine()?.ready !== true && staked()?.short !== undefined);
-        const shortLine = createMemo(() => locale.t('play.stake.short', { free: locale.n(nuraOf(staked()?.short ?? '0'), { maximumFractionDigits: 4 }) }));
+        const shortLine = createMemo(() => locale.t('play.stake.short', { coins: locale.n(staked()?.short ?? 0) }));
         const stakeLine = createMemo(() => (() =>
         {
-            const wei = BigInt(props.table.stake ?? '0');
-            const share = shareOf(potOf(wei, props.table.seats), staked()?.fee ?? vaultFee(), props.table.teams ? 2 : 1);
+            const entry = Number(props.table.stake ?? '0');
+            const share = winnerShareOf(props.table.seats, props.table.teams ? 2 : 1, prizeFor(props.table.game));
 
             return locale.t(props.table.teams ? 'play.stake.eachTeams' : 'play.stake.each', {
-                stake: locale.n(nuraOf(wei), { maximumFractionDigits: 4 }),
-                share: locale.n(nuraOf(share), { maximumFractionDigits: 4 })
+                stake: locale.n(entry),
+                share: locale.n(share)
             });
         })());
         const locking = createMemo(() => props.table.money?.state === 'locking');
-        const lockTx = createMemo(() => props.table.money?.openTx ?? null);
-        const lockLink = createMemo(() =>
-        {
-            const lockTxNow = lockTx();
-            return locking() && lockTxNow !== null ? explorerTx(chainId(), lockTxNow) : null;
-        });
         const lockFailed = createMemo(() => props.table.money?.state === 'failed' && props.table.matchId === undefined);
         const failedLine = createMemo(() => (() =>
         {
@@ -246,30 +226,13 @@ export default function LobbyPanel(props: {
                 return;
             }
 
-            if (signing())
-            {
-                return;
-            }
-
             if (staked()?.short !== undefined)
             {
-                toasts.show({ kind: 'warning', text: locale.t('tables.refused.paid-funds'), dedupe: 'paid-funds' });
+                toasts.show({ kind: 'warning', text: shortLine(), dedupe: 'coins-funds' });
                 return;
             }
 
-            setSigning.set(true);
-
-            const signed = await vaults.signStake(props.table.id);
-
-            setSigning.set(false);
-
-            if ('said' in signed)
-            {
-                toasts.show({ kind: 'warning', text: locale.t(signed.said) });
-                return;
-            }
-
-            void attempt(lobby.ready(props.table.id, true, signed.signature), undefined, (error) => whyRefused(error, 'common.actionFailed'));
+            void attempt(lobby.ready(props.table.id, true), undefined, (error) => whyRefused(error, 'common.actionFailed'));
         };
 
         return h('section', { class: 'lobby -mb-4 flex min-h-0 flex-1 flex-col gap-4', 'aria-label': () => locale.t('play.title.lobby') },
@@ -380,19 +343,7 @@ export default function LobbyPanel(props: {
                             class: 'flex flex-wrap items-center justify-center gap-x-2 text-ui-sm text-muted',
                             role: 'status'
                         },
-                        h('span', {}, () => locale.t('play.stake.locking')),
-                        Show({
-                            get when() { return lockLink(); },
-                            children: (href) => h('a',
-                                {
-                                    class: 'font-semibold text-accent hover:underline',
-                                    target: '_blank',
-                                    rel: 'noopener noreferrer',
-                                    href: () => href()
-                                },
-                                () => locale.t('vault.tx')
-                            )
-                        })
+                        h('span', {}, () => locale.t('play.stake.locking'))
                     )
                 }),
                 Show({
@@ -426,7 +377,6 @@ export default function LobbyPanel(props: {
                         size: 'lg',
                         block: true,
                         get leading() { return mine()?.ready === true ? 'check-circle' : 'zap'; },
-                        get loading() { return signing(); },
                         onClick: () => void sayReady(),
                         children: () => mine()?.ready === true
                             ? locale.t('play.lobby.readyTag')

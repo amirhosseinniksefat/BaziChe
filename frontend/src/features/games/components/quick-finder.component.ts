@@ -8,7 +8,6 @@ import { STAKE_LADDER } from '../../../../../backend/src/contract.ts';
 import type { GameId } from '../../../shared/data/games.ts';
 import { formatsOf, type TableMode } from '../data/tables.ts';
 import { faceOf, paceOf } from '../lib/clocks.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { openTable } from '../lib/open-table.ts';
 import { cubeAsked, fitted, recallAsk, rememberAsk } from '../lib/quick-asks.ts';
 import { useCatalogue } from '../stores/catalogue.store.ts';
@@ -100,17 +99,10 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
             setPending.set(true);
             rememberAsk(asked, ask());
 
-            const signed = wager === null ? null : await vaults.signSearch(asked, wager);
-
-            if (signed !== null && 'said' in signed)
-            {
-                setPending.set(false);
-                toasts.show({ kind: 'warning', text: locale.t(signed.said) });
-                return;
-            }
-
+            // No signature: the stake travels as a number of Coins, and the server locks the
+            // entry when the table fills — the escrow is server-side now.
             openTable(
-                lobby.quick(asked, ask(), wager === null || signed === null ? undefined : { stake: wager, signature: signed.signature }).then((id) =>
+                lobby.quick(asked, ask(), wager === null ? undefined : { stake: wager }).then((id) =>
                 {
                     const elsewhere = lobby.seated().find((table) => table.id === id && table.game !== asked);
                     const named = catalogue.games.find((entry) => entry.id === elsewhere?.game);
@@ -227,7 +219,7 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                                     { id: FREE, label: locale.t('create.stake.free') },
                                     ...ladder().map((amount) => ({
                                         id: amount,
-                                        label: `${ locale.n(nuraOf(amount)) } ${ locale.plural('wallet.unit', nuraOf(amount)) }`,
+                                        label: `${ locale.n(Number(amount)) } ${ locale.plural('wallet.unit', Number(amount)) }`,
                                         disabled: !paying()
                                     }))
                                 ];

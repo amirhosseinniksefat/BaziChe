@@ -6,12 +6,11 @@ import type { Game } from '../../../shared/data/games.ts';
 import type { Person } from '../../../shared/data/person.ts';
 import { cubeLive } from '../../../../../backend/src/contract.ts';
 import { teamsOf } from '../../../../../backend/src/contract.ts';
-import { MAX_STAKE_WEI, TABLE_NAME, TABLE_NAME_MAX, cutOf, feeFor, potOf, shareOf } from '../../../../../backend/src/contract.ts';
+import { houseOf, MAX_STAKE_COINS, TABLE_NAME, TABLE_NAME_MAX, potOf, prizeFor, winnerShareOf } from '../../../../../backend/src/contract.ts';
 import { TEAMS_HINT, formatsOf, isValidTable, type Blinds, type TableConfig, type TableFormat, type TableMode, type TablePrivacy } from '../data/tables.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { paceOf } from '../lib/clocks.ts';
 import { blindsAt, BLINDS_OPENING, clockOf, HANDS_PER_LEVEL, type ClockId } from '../../../../../backend/src/contract.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { useSocial } from '../../social/stores/social.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
 import { useAccount } from '../../account/stores/account.store.ts';
@@ -31,12 +30,6 @@ import { PANEL_TONE } from '../../../shared/ui/variants.ts';
 
 /** The three clocks a table is opened with, none adding time per move: classical, rapid and blitz. */
 const CREATE_CLOCKS: readonly ClockId[] = ['30+0', '10+0', '5+0'];
-
-/** The Diamonds a table can be entered with, besides none. */
-const STAKES = [5, 10, 25];
-
-/** One Diamond in wei, the unit a stake is sent in. */
-const WEI_PER_DIAMOND = 10n ** 18n;
 
 export default function CreateGameForm(props: { game: Game; onCreated: (tableId: string) => void })
 {
@@ -103,31 +96,24 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const most = createMemo(() =>
         {
             const vaultNow = vault();
-            return vaultNow === null
-                ? '0'
-                : BigInt(vaultNow.maxStake) < MAX_STAKE_WEI ? vaultNow.maxStake : MAX_STAKE_WEI.toString();
+            return vaultNow === null ? 0 : Math.min(vaultNow.maxStake, MAX_STAKE_COINS);
         });
         /** The stakes on offer, past the vault's ceiling left out once the vault has said what that is. */
-        const stakes = createMemo(() => STAKES
-            .map((diamonds) => ({ diamonds, wei: (BigInt(diamonds) * WEI_PER_DIAMOND).toString() }))
-            .filter((one) => vault() === null || BigInt(one.wei) <= BigInt(most())));
-        const chosen = createMemo(() => stakes().find((one) => one.diamonds === pick())?.wei ?? null);
+        const stakes = createMemo(() => (vault()?.ladder ?? [])
+            .map((entry) => Number(entry))
+            .filter((entry) => entry > 0 && entry <= most()));
+        const chosen = createMemo(() => stakes().includes(pick() as number) ? String(pick()) : null);
         const wager = createMemo(() => paying() && payable() ? chosen() : null);
         const staked = createMemo(() => wager() !== null);
-        const fee = createMemo(() =>
-        {
-            const vaultNow = vault();
-            return vaultNow === null ? 0 : feeFor(vaultNow, props.game.id);
-        });
-        const pot = createMemo(() => potOf(BigInt(wager() ?? '0'), seats()));
-        const potLine = createMemo(() => { const teamsNow = teams(); const potNow = pot(); const feeNow = fee(); return locale.t(teamsNow ? 'create.stake.potTeams' : 'create.stake.pot', {
-            pot: locale.n(nuraOf(potNow), { maximumFractionDigits: 4 }),
-            fee: locale.n(nuraOf(cutOf(potNow, feeNow)), { maximumFractionDigits: 4 }),
-            share: locale.n(nuraOf(shareOf(potNow, feeNow, teamsNow ? 2 : 1)), { maximumFractionDigits: 4 })
+        const pot = createMemo(() => potOf(Number(wager() ?? '0'), seats()));
+        const potLine = createMemo(() => { const teamsNow = teams(); const winners = teamsNow ? 2 : 1; return locale.t(teamsNow ? 'create.stake.potTeams' : 'create.stake.pot', {
+            pot: locale.n(pot()),
+            prize: locale.n(winnerShareOf(seats(), winners, prizeFor(props.game.id))),
+            house: locale.n(houseOf(Number(wager() ?? '0'), seats(), prizeFor(props.game.id), winners))
         }); });
-        const free = createMemo(() => vault()?.balances?.free ?? '0');
-        const short = createMemo(() => staked() && BigInt(free()) < BigInt(wager() ?? '0'));
-        const shortLine = createMemo(() => locale.t('create.stake.short', { free: locale.n(nuraOf(free()), { maximumFractionDigits: 4 }) }));
+        const coins = createMemo(() => vault()?.balances?.coins ?? 0);
+        const short = createMemo(() => staked() && coins() < Number(wager() ?? '0'));
+        const shortLine = createMemo(() => locale.t('create.stake.short', { coins: locale.n(coins()) }));
         const barred = createMemo(() => paying() && !payable());
         const barredLine = createMemo(() =>
         {
@@ -311,10 +297,10 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
                         get items(): SegmentItem[]
                         {
                             return [
-                                { id: 'free', label: locale.t('create.stake.diamonds', { amount: locale.n(0) }) },
-                                ...stakes().map((one) => ({
-                                    id: String(one.diamonds),
-                                    label: locale.t('create.stake.diamonds', { amount: locale.n(one.diamonds) }),
+                                { id: 'free', label: locale.t('create.stake.coins', { amount: locale.n(0) }) },
+                                ...stakes().map((entry) => ({
+                                    id: String(entry),
+                                    label: locale.t('create.stake.coins', { amount: locale.n(entry) }),
                                     disabled: !payable()
                                 }))
                             ];

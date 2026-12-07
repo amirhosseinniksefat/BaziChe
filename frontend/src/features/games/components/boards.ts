@@ -6,31 +6,28 @@ import type { EventBatch } from '../stores/match.store.ts';
 
 export interface Staked
 {
-    amount: string;
-    fee: number;
-    chainId: number;
+    amount: number;
     money?: TableMoney;
-    short?: string;
+    short?: number;
 }
 
 const IN_FLIGHT = new Set(['locking', 'settling', 'refunding']);
 
-export function stakedOf(table: TableSummary, fee: number, chainId: number, free?: string): Staked | undefined
+export function stakedOf(table: TableSummary, coins?: number): Staked | undefined
 {
     if (table.stake === undefined)
     {
         return undefined;
     }
 
+    const amount = Number(table.stake);
     const still = table.money === undefined || !IN_FLIGHT.has(table.money.state);
-    const short = still && free !== undefined && BigInt(free) < BigInt(table.stake);
+    const short = still && coins !== undefined && coins < amount;
 
     return {
-        amount: table.stake,
-        fee: table.money?.feeBps ?? fee,
-        chainId,
+        amount,
         ...(table.money === undefined ? {} : { money: table.money }),
-        ...(short ? { short: free } : {})
+        ...(short ? { short: coins } : {})
     };
 }
 

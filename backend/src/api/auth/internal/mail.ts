@@ -1,3 +1,4 @@
+import { request as httpsRequest } from 'node:https';
 import { connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 
@@ -16,6 +17,12 @@ import { connect as tlsConnect } from 'node:tls';
  * dependency — EHLO, STARTTLS, AUTH LOGIN, then the message. It is chosen in
  * `core/compose/services.ts` whenever SMTP_USER and SMTP_PASS are written; otherwise the
  * no-op sender stays in place.
+ *
+ * Railway blocks outbound SMTP outright (ports 25/465/587 all time out from its network —
+ * seen live 2026-12-07 as `AggregateError (ETIMEDOUT)` on both 587 and 465), so on Railway
+ * the sender is `resendMail` instead: the Resend HTTPS API on port 443, which Railway never
+ * blocks. It is chosen whenever RESEND_API_KEY is written, ahead of SMTP; SMTP stays as the
+ * sender for a future permanent server whose network allows it.
  */
 export interface MailPort
 {
@@ -272,11 +279,16 @@ function connectSocket(host: string, port: number): Promise<Socket>
     });
 }
 
-/** The message itself: a Persian body, base64 so no line and no byte can confuse the transfer. */
-function messageFor(to: string, code: string, from: string): string
+/** The activation email's subject, shared by the SMTP and Resend senders. */
+function activationSubject(): string
 {
-    const subject = `=?UTF-8?B?${ Buffer.from('کد فعال‌سازی بازیچه', 'utf8').toString('base64') }?=`;
-    const body = [
+    return 'کد فعال‌سازی بازیچه';
+}
+
+/** The activation email's plain Persian body, shared by the SMTP and Resend senders. */
+function activationBody(code: string): string
+{
+    return [
         'سلام!',
         '',
         'کد فعال‌سازی حساب بازیچه شما:',
@@ -287,6 +299,13 @@ function messageFor(to: string, code: string, from: string): string
         '',
         'بازیچه'
     ].join('\n');
+}
+
+/** The message itself: a Persian body, base64 so no line and no byte can confuse the transfer. */
+function messageFor(to: string, code: string, from: string): string
+{
+    const subject = `=?UTF-8?B?${ Buffer.from(activationSubject(), 'utf8').toString('base64') }?=`;
+    const body = activationBody(code);
     const encoded = Buffer.from(body, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
 
     return [
@@ -368,6 +387,88 @@ export function smtpMail(config: SmtpConfig): MailPort
                 {
                     conversation.close();
                 }
+
+                throw error;
+            }
+        }
+    };
+}
+
+/** What the Resend sender sends through: its API key, and the address the code comes from. */
+export interface ResendConfig
+{
+    apiKey: string;
+    from: string;
+}
+
+/**
+ * The Resend sender: one HTTPS POST to the Resend API (port 443), Node standard library
+ * only, no new dependency. Railway blocks outbound SMTP outright, so this is the sender
+ * that works there; the free tier allows 3,000 emails a month and 100 a day. Without a
+ * verified domain, `from` must be `onboarding@resend.dev` and the recipient must be the
+ * Resend account's own email — verifying a domain (for example the project's own domain)
+ * unlocks sending to any player from an address on that domain.
+ */
+export function resendMail(config: ResendConfig): MailPort
+{
+    return {
+        async sendCode(email, code)
+        {
+            const payload = JSON.stringify({
+                from: config.from,
+                to: [email],
+                subject: activationSubject(),
+                html: [
+                    '<p>سلام!</p>',
+                    '<p>کد فعال‌سازی حساب بازیچه شما:</p>',
+                    `<p><strong>${ code }</strong></p>`,
+                    '<p>این کد ۱۰ دقیقه معتبر است. اگر شما این درخواست را نداده‌اید، این ایمیل را نادیده بگیرید.</p>',
+                    '<p>بازیچه</p>'
+                ].join(''),
+                text: activationBody(code)
+            });
+
+            try
+            {
+                await new Promise<void>((resolve, reject) =>
+                {
+                    const req = httpsRequest('https://api.resend.com/emails', {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${ config.apiKey }`,
+                            'Content-Type': 'application/json',
+                            'Content-Length': Buffer.byteLength(payload)
+                        },
+                        timeout: STEP_TIMEOUT_MS
+                    }, (res) =>
+                    {
+                        const chunks: Array<Buffer> = [];
+                        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                        res.on('end', () =>
+                        {
+                            const body = Buffer.concat(chunks).toString('utf8');
+                            const status = res.statusCode ?? 0;
+
+                            if (status >= 200 && status < 300)
+                            {
+                                resolve();
+                            }
+                            else
+                            {
+                                reject(new Error(`Resend failed: ${ status } ${ body }`));
+                            }
+                        });
+                    });
+                    req.on('timeout', () => req.destroy(new Error('Resend request timed out')));
+                    req.on('error', reject);
+                    req.write(payload);
+                    req.end();
+                });
+            }
+            catch (error)
+            {
+                // eslint-disable-next-line no-console
+                console.error(`[mail:resend] could not send code to ${ email }: ${ smtpErrorDetail(error) }`);
 
                 throw error;
             }

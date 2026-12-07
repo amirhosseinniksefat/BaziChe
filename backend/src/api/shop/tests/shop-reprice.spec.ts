@@ -1,38 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUNDLES, LOOKS, NURA } from '../shop.catalogue.ts';
+import { BUNDLES, LOOKS } from '../shop.catalogue.ts';
 import { isRepricePercent, movedBy, repriced, type Priced } from '../shop.reprice.ts';
 
 /**
- * Every price in the shop moved by one percentage: each look to a whole NURA and never under one,
+ * Every price in the shop moved by one percentage: each look to a whole coin and never under one,
  * each bundle priced again from its looks, a running sale moved with its look, and two changes in a
  * row compounding as the owner would see them.
  */
-
-const nura = (n: number) => BigInt(n) * NURA;
 
 const shop = () => new Map<string, Priced>([...LOOKS, ...BUNDLES].map((item) => [item.id, { price: item.price, sale: null }]));
 
 describe('every price moved at once', () =>
 {
-    it('moves a look by the percentage, to the nearest whole NURA, never under one', () =>
+    it('moves a look by the percentage, to the nearest whole coin, never under one', () =>
     {
-        expect(movedBy(nura(5), 20)).toBe(nura(6));
-        expect(movedBy(nura(12), 20)).toBe(nura(14));
-        expect(movedBy(nura(25), -10)).toBe(nura(23));
-        expect(movedBy(nura(5), -90)).toBe(nura(1));
-        expect(movedBy(nura(100), 500)).toBe(nura(600));
+        expect(movedBy(5, 20)).toBe(6);
+        expect(movedBy(12, 20)).toBe(14);
+        expect(movedBy(25, -10)).toBe(23);
+        expect(movedBy(5, -90)).toBe(1);
+        expect(movedBy(100, 500)).toBe(600);
     });
 
-    it('prices every bundle again from its looks\' new prices, 30% under their sum, in whole NURA', () =>
+    it('prices every bundle again from its looks\' new prices, 30% under their sum, in whole coins', () =>
     {
         const next = repriced(shop(), 20);
 
         for (const bundle of BUNDLES)
         {
-            const whole = bundle.looks.reduce((sum, look) => sum + next.get(look)!.price, 0n);
+            const whole = bundle.looks.reduce((sum, look) => sum + next.get(look)!.price, 0);
 
-            expect(next.get(bundle.id)!.price, bundle.id).toBe(whole * 7_000n / 10_000n / NURA * NURA);
+            expect(next.get(bundle.id)!.price, bundle.id).toBe(Math.floor(whole * 7_000 / 10_000));
         }
         expect(next.size).toBe(LOOKS.length + BUNDLES.length);
     });
@@ -47,11 +45,11 @@ describe('every price moved at once', () =>
 
     it('moves a running sale with its look, and ends one rounding left no cheaper than the look', () =>
     {
-        const items = new Map<string, Priced>([['dice.shiraz', { price: nura(25), sale: nura(20) }], ['back.neon', { price: nura(2), sale: nura(1) }]]);
+        const items = new Map<string, Priced>([['dice.shiraz', { price: 25, sale: 20 }], ['back.neon', { price: 2, sale: 1 }]]);
         const next = repriced(items, 20);
 
-        expect(next.get('dice.shiraz')).toEqual({ price: nura(30), sale: nura(24) });
-        expect(repriced(new Map([['back.neon', { price: nura(1), sale: nura(1) - 1n }]]), -50).get('back.neon'), 'a sale no cheaper than its look').toEqual({ price: nura(1), sale: null });
+        expect(next.get('dice.shiraz')).toEqual({ price: 30, sale: 24 });
+        expect(repriced(new Map([['back.neon', { price: 1, sale: 0 }]]), -50).get('back.neon'), 'a sale no cheaper than its look').toEqual({ price: 1, sale: null });
     });
 
     it('takes a whole percentage from -90 to +500 that moves something', () =>

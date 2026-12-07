@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import '../../../core/db/entities.ts';
 import { GAME_SEEDS } from '../../games/games.seeds.ts';
 import {
-    BUNDLES, BUNDLE_OFF_BPS, CELEBRATION_SLOT, COLLECTION_BLURBS, COLLECTION_NAMES, FEATURED_FIRST, GAME_SLOTS, LEGENDARY_COLLECTIONS, LEGENDARY_TIER_OF, LOOKS, NURA,
+    BUNDLES, BUNDLE_OFF_BPS, CELEBRATION_SLOT, COLLECTION_BLURBS, COLLECTION_NAMES, FEATURED_FIRST, GAME_SLOTS, LEGENDARY_COLLECTIONS, LEGENDARY_TIER_OF, LOOKS,
     PROFILE_SLOTS, SHOP_COLLECTIONS, SHOP_KINDS, SHOP_SLOTS, SHOP_TIERS, TIER_OF, TIER_PRICE, bundleOf, bundlePriceFor, fitsSlot, isItemId, isSlot, lookOf, tableSlotsOf,
     tierOf
 } from '../shop.catalogue.ts';
@@ -28,7 +28,7 @@ describe('what the shop sells', () =>
         {
             expect(look.id).toBe(`${ look.kind }.${ look.collection }`);
             expect(look.tier).toBe(tierOf(look.kind, look.collection));
-            expect(look.price).toBe(BigInt(TIER_PRICE[look.tier]) * NURA);
+            expect(look.price).toBe(TIER_PRICE[look.tier]);
             expect(lookOf(look.id)).toBe(look);
             expect(isItemId(look.id)).toBe(true);
         }
@@ -36,7 +36,7 @@ describe('what the shop sells', () =>
         expect(Object.keys(TIER_OF).sort()).toEqual([...SHOP_KINDS].sort());
         expect(Object.keys(LEGENDARY_TIER_OF).sort()).toEqual([...SHOP_KINDS].sort());
         expect(Object.keys(TIER_PRICE)).toEqual([...SHOP_TIERS]);
-        expect(SHOP_TIERS.map((tier) => TIER_PRICE[tier])).toEqual([5, 12, 25, 50, 100]);
+        expect(SHOP_TIERS.map((tier) => TIER_PRICE[tier])).toEqual([500, 1200, 2500, 5000, 10000]);
     });
 
     it('prices a legendary collection by its own line: still looks epic, a table\'s pieces legendary, a profile\'s decoration and effect and a win\'s celebration mythic', () =>
@@ -52,7 +52,7 @@ describe('what the shop sells', () =>
                 nameplate: 'legendary', back: 'legendary', felt: 'legendary', dice: 'legendary', pawns: 'legendary', pieces: 'legendary', yard: 'legendary',
                 decoration: 'mythic', effect: 'mythic', celebration: 'mythic'
             });
-            expect(lookOf(`effect.${ collection }`)!.price).toBe(100n * NURA);
+            expect(lookOf(`effect.${ collection }`)!.price).toBe(10_000);
         }
 
         for (const collection of SHOP_COLLECTIONS.slice(0, 4))
@@ -61,25 +61,23 @@ describe('what the shop sells', () =>
         }
     });
 
-    it('has a bundle for each collection holding all of it, 30% under its parts in whole NURA', () =>
+    it('has a bundle for each collection holding all of it, 30% under its parts in whole coins', () =>
     {
         expect(BUNDLES.map((bundle) => bundle.collection)).toEqual([...SHOP_COLLECTIONS]);
 
         for (const bundle of BUNDLES)
         {
             const looks = LOOKS.filter((look) => look.collection === bundle.collection);
-            const whole = looks.reduce((sum, look) => sum + look.price, 0n);
+            const whole = looks.reduce((sum, look) => sum + look.price, 0);
 
             expect(bundle.id).toBe(`bundle.${ bundle.collection }`);
             expect([...bundle.looks]).toEqual(looks.map((look) => look.id));
-            expect(bundle.price % NURA).toBe(0n);
-            expect(bundle.price).toBeLessThanOrEqual((whole * BigInt(10_000 - BUNDLE_OFF_BPS)) / 10_000n);
-            expect(bundle.price).toBeGreaterThan((whole * BigInt(10_000 - BUNDLE_OFF_BPS)) / 10_000n - NURA);
+            expect(bundle.price).toBe(Math.floor(whole * (10_000 - BUNDLE_OFF_BPS) / 10_000));
             expect(bundleOf(bundle.id)).toBe(bundle);
             expect(isItemId(bundle.id)).toBe(true);
         }
 
-        expect(BUNDLES[0].price).toBe(172n * NURA);
+        expect(BUNDLES[0].price).toBe(17_290);
         expect(isItemId('bundle.velvet')).toBe(false);
         expect(isItemId('dice')).toBe(false);
         expect(isItemId('dice.velvet')).toBe(false);
@@ -87,13 +85,13 @@ describe('what the shop sells', () =>
 
     it('prices a bundle down for the looks its buyer already owns', () =>
     {
-        const looks = [{ price: 5n, owned: false }, { price: 15n, owned: false }];
+        const looks = [{ price: 5, owned: false }, { price: 15, owned: false }];
 
-        expect(bundlePriceFor(14n, looks)).toBe(14n);
-        expect(bundlePriceFor(14n, [{ price: 5n, owned: true }, { price: 15n, owned: false }])).toBe(10n);
-        expect(bundlePriceFor(14n, [{ price: 5n, owned: false }, { price: 15n, owned: true }])).toBe(3n);
-        expect(bundlePriceFor(14n, looks.map((look) => ({ ...look, owned: true })))).toBe(0n);
-        expect(bundlePriceFor(14n, [])).toBe(0n);
+        expect(bundlePriceFor(14, looks)).toBe(14);
+        expect(bundlePriceFor(14, [{ price: 5, owned: true }, { price: 15, owned: false }])).toBe(10);
+        expect(bundlePriceFor(14, [{ price: 5, owned: false }, { price: 15, owned: true }])).toBe(3);
+        expect(bundlePriceFor(14, looks.map((look) => ({ ...look, owned: true })))).toBe(0);
+        expect(bundlePriceFor(14, [])).toBe(0);
     });
 
     it('names each collection in English and in Persian, and says what it is in each', () =>

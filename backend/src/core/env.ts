@@ -130,11 +130,25 @@ export function loadServerConfig()
             adminUserId: optional('ADMIN_USER_ID'),
 
             /**
+             * Sending the activation code over HTTPS instead of SMTP: Resend's API key.
+             * Railway blocks outbound SMTP outright, so this is the sender that works
+             * there; the free tier allows 3,000 emails a month and 100 a day, no card.
+             * The Resend account must be created with the same email that receives the
+             * codes, and RESEND_FROM falls back to `onboarding@resend.dev` when empty —
+             * without a verified domain that test sender only delivers to the Resend
+             * account's own email. Verifying a domain unlocks any recipient.
+             */
+            resendApiKey: optional('RESEND_API_KEY', { secret: true }),
+            resendFrom: optional('RESEND_FROM'),
+
+            /**
              * Sending the activation code to a real email: the SMTP account that sends it.
              * SMTP_HOST and SMTP_PORT fall back to Gmail's when left empty; SMTP_USER is the
              * Gmail address that sends, SMTP_PASS its app password (2-Step Verification on,
              * then an app password for Mail). Written empty, the test sender stays in place
-             * and the code is written to the server log instead.
+             * and the code is written to the server log instead. Only used when no Resend
+             * key is written, and only from a network that allows outbound SMTP — Railway
+             * does not, so SMTP stays as the sender for a future permanent server.
              */
             smtpHost: optional('SMTP_HOST'),
             smtpPort: optional('SMTP_PORT'),

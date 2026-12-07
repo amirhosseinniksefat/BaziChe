@@ -10,9 +10,7 @@ import Skeleton from '../../../shared/ui/skeleton.ts';
 import type { GameId } from '../../../shared/data/games.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { chunk } from '../../../shared/lib/chunks.ts';
-import { explorerTx } from '../lib/nura.ts';
 import type { Checked } from '../lib/proof.ts';
-import { shortAddress } from '../lib/wallet.ts';
 import { useCatalogue } from '../../games/stores/catalogue.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
@@ -83,7 +81,7 @@ export default function CheckPage()
         });
         const good = createMemo(() => { const checkedNow = checked(); return checkedNow !== null
             && checkedNow.wrong === null
-            && checkedNow.seats.every((seat) => seat.signed && seat.kept); });
+            && checkedNow.seats.every((seat) => seat.kept); });
         const verdict = createMemo(() => locale.t(good() ? 'fair.ok' : 'fair.bad'));
         const verdictLead = createMemo(() => locale.t(good() ? (dealt() ? 'fair.okLead.cards' : 'fair.okLead.dice') : 'fair.badLead'));
         const lead = createMemo(() => locale.t(dealt() ? 'fair.lead.cards' : 'fair.lead.dice', { game: game() }));
@@ -91,12 +89,10 @@ export default function CheckPage()
         {
             const person = people.byHandle(seat.who);
             const name = person === null ? seat.who : locale.text(person.displayName);
-            const address = shortAddress(seat.address);
 
             return {
                 ...seat,
                 name,
-                address: name.toLowerCase() === address.toLowerCase() ? '' : address,
                 commit: `${ seat.commit.slice(0, 10) }…${ seat.commit.slice(-8) }`
             };
         }));
@@ -118,35 +114,23 @@ export default function CheckPage()
             const wrongNow = wrong();
             return wrongNow === null ? '' : locale.t('fair.moves.wrong', { rev: locale.n(wrongNow.rev) });
         });
-        const chainId = createMemo(() => held()?.chainId ?? 0);
-        const lockLink = createMemo(() =>
+        const coinsLead = createMemo(() =>
         {
             const heldNow = held();
-            return heldNow?.openTx === undefined ? null : explorerTx(chainId(), heldNow.openTx);
+            return heldNow === null
+                ? ''
+                : locale.t('fair.coins.lead', { entry: locale.n(heldNow.amount), prize: locale.n(heldNow.prizePerPlayer) });
         });
-        const given = createMemo(() =>
+        const coinsBack = createMemo(() =>
         {
             const heldNow = held();
-            return heldNow !== null && (heldNow.state === 'refunding' || heldNow.state === 'refunded');
+            return heldNow !== null && (heldNow.state === 'refunding' || heldNow.state === 'refunded' || heldNow.state === 'failed' || heldNow.state === 'reclaimed');
         });
-        const taken = createMemo(() =>
+        const coinsPaying = createMemo(() =>
         {
             const heldNow = held();
-            return heldNow !== null && heldNow.state === 'reclaimed';
+            return heldNow !== null && heldNow.state === 'settling';
         });
-        const chainLead = createMemo(() => locale.t(taken() ? 'fair.chain.taken' : given() ? 'fair.chain.given' : 'fair.chain.lead'));
-        const paidLink = createMemo(() =>
-        {
-            const heldNow = held();
-            return taken() || heldNow?.closeTx === undefined ? null : explorerTx(chainId(), heldNow.closeTx);
-        });
-        const paidLabel = createMemo(() => locale.t(given() ? 'fair.chain.back' : 'fair.chain.paid'));
-        const paying = createMemo(() =>
-        {
-            const heldNow = held();
-            return heldNow !== null && (heldNow.state === 'settling' || heldNow.state === 'refunding');
-        });
-        const payingLine = createMemo(() => locale.t(given() ? 'fair.chain.giving' : 'fair.chain.paying'));
         const limits = createMemo(() => locale.t(dealt() ? 'fair.limits.cards' : 'fair.limits.dice'));
 
         return Page({
@@ -218,58 +202,6 @@ export default function CheckPage()
                                 h('p', { class: 'text-ui-sm text-muted' }, () => verdictLead())
                             ]
                         }),
-                        h('section', { class: 'flex flex-col gap-2', 'aria-labelledby': 'fair-signed' },
-                            h('h2', { id: 'fair-signed', class: 'title text-ui-lg text-text' },
-                                () => locale.t('fair.signed.title')
-                            ),
-                            h('ul', { class: 'divide-y divide-line rounded-panel border border-line bg-field' },
-                                For({
-                                    get each() { return seats(); },
-                                    key: (seat) => seat.seat,
-                                    children: (seat) => h('li',
-                                        {
-                                            class: 'flex min-w-0 items-center gap-3 px-4 py-3',
-                                            'data-seat': () => seat().seat,
-                                            'data-signed': () => seat().signed ? 'yes' : 'no'
-                                        },
-                                        h('span',
-                                            {
-                                                'aria-hidden': 'true',
-                                                class: () => [
-                                                    'flex shrink-0',
-                                                    seat().signed ? 'text-win' : 'text-danger'
-                                                ].join(' ')
-                                            },
-                                            Icon({
-                                                get name() { return seat().signed ? 'check-circle' : 'error-circle'; },
-                                                get size() { return 18; }
-                                            })
-                                        ),
-                                        h('div', { class: 'flex min-w-0 flex-1 flex-col' },
-                                            h('span',
-                                                { class: 'truncate text-ui-sm font-semibold text-text', dir: 'auto' },
-                                                () => seat().name
-                                            ),
-                                            h('span',
-                                                { class: 'truncate text-ui-xs text-faint empty:hidden', dir: 'ltr' },
-                                                () => seat().address
-                                            )
-                                        ),
-                                        h('span',
-                                            {
-                                                class: () => [
-                                                    'shrink-0 text-ui-xs font-semibold',
-                                                    seat().signed ? 'text-win' : 'text-danger'
-                                                ].join(' ')
-                                            },
-                                            () => seat().signed
-                                                ? locale.t('fair.signed.yes')
-                                                : locale.t('fair.signed.no')
-                                        )
-                                    )
-                                })
-                            )
-                        ),
                         h('section', { class: 'flex flex-col gap-2', 'aria-labelledby': 'fair-kept' },
                             h('h2', { id: 'fair-kept', class: 'title text-ui-lg text-text' },
                                 () => locale.t('fair.kept.title')
@@ -369,42 +301,18 @@ export default function CheckPage()
                                 )
                             })
                         ),
-                        h('section', { class: 'flex flex-col gap-2', 'aria-labelledby': 'fair-chain' },
-                            h('h2', { id: 'fair-chain', class: 'title text-ui-lg text-text' },
-                                () => locale.t('fair.chain.title')
+                        h('section', { class: 'flex flex-col gap-2', 'aria-labelledby': 'fair-coins' },
+                            h('h2', { id: 'fair-coins', class: 'title text-ui-lg text-text' },
+                                () => locale.t('fair.coins.title')
                             ),
-                            h('p', { class: 'text-ui-sm text-muted' }, () => chainLead()),
-                            h('div', { class: 'flex flex-wrap gap-x-4 gap-y-1' },
-                                Show({
-                                    get when() { return lockLink(); },
-                                    children: (href) => h('a',
-                                        {
-                                            class: 'inline-flex min-h-11 items-center gap-1 text-ui-sm font-semibold text-accent hover:underline',
-                                            target: '_blank',
-                                            rel: 'noopener noreferrer',
-                                            href: () => href()
-                                        },
-                                        () => locale.t('fair.chain.locked'),
-                                        Icon({ name: 'forward', get size() { return 12; }, class: 'icon-flip' })
-                                    )
-                                }),
-                                Show({
-                                    get when() { return paidLink(); },
-                                    children: (href) => h('a',
-                                        {
-                                            class: 'inline-flex min-h-11 items-center gap-1 text-ui-sm font-semibold text-accent hover:underline',
-                                            target: '_blank',
-                                            rel: 'noopener noreferrer',
-                                            href: () => href()
-                                        },
-                                        () => paidLabel(),
-                                        Icon({ name: 'forward', get size() { return 12; }, class: 'icon-flip' })
-                                    )
-                                })
-                            ),
+                            h('p', { class: 'text-ui-sm text-muted' }, () => coinsLead()),
                             Show({
-                                get when() { return paying(); },
-                                children: () => h('p', { class: 'text-ui-xs text-faint' }, () => payingLine())
+                                get when() { return coinsBack(); },
+                                children: () => h('p', { class: 'text-ui-xs text-faint' }, () => locale.t('fair.coins.back'))
+                            }),
+                            Show({
+                                get when() { return coinsPaying(); },
+                                children: () => h('p', { class: 'text-ui-xs text-faint' }, () => locale.t('fair.coins.paying'))
                             })
                         ),
                         h('section', { class: 'flex flex-col gap-2', 'aria-labelledby': 'fair-limits' },

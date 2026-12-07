@@ -52,13 +52,25 @@ export function isOurs(sent: string, host: string | undefined, origin: string)
     return sent !== 'null' && (sent === origin || isSameOrigin(sent, host));
 }
 
-export function sameSiteWrites(origin: string)
+/**
+ * A write from another site is refused, except on the paths named in `exempt`: exactly the
+ * callbacks a payment provider's page posts back to this server. Those are authenticated some
+ * other way — Myket's callback by its RSA signature and a server-to-server verification — so
+ * the origin check would only refuse a genuine payment. Keep the list to such callbacks; a
+ * path that trusts the session has no place in it.
+ */
+export function sameSiteWrites(origin: string, exempt: readonly string[] = [])
 {
     return (context: Pick<RequestContext, 'request'>) =>
     {
         const request = context.request;
 
         if (SAFE.has(request.method))
+        {
+            return;
+        }
+
+        if (exempt.includes(new URL(request.url).pathname))
         {
             return;
         }

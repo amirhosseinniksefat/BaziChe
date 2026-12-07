@@ -1,5 +1,5 @@
 import { object, enumOf, number, union, literal, array, boolean, record } from '@azerothjs/schema';
-import { said, SAYS_SOMETHING, string, WEI } from '../../core/lib/wire.ts';
+import { said, SAYS_SOMETHING, string } from '../../core/lib/wire.ts';
 import { ESCROW_STATES } from '../vault/vault.contract.ts';
 import { GRANTED_ROLES, ACTION_KINDS, STAFF_ROLES, PEOPLE_LISTS, SUSPEND_DAYS, SUSPEND_CATEGORIES, REPORT_STATUSES, CLEAR_PARTS, REPORT_OUTCOMES, REPORT_LISTS, NOTICE_MAX, NOTICE_HOURS, SEASON_NAME_MOST, STUCK_KINDS, MATCH_LISTS, SALE_HOURS } from './admin.roles.ts';
 import { reportCategory } from '../friends/friends.contract.ts';
@@ -534,9 +534,9 @@ export const adminTablesQuery = object({ game: string({ max: 32 }).optional(), c
 /** A look or a bundle as the staff run it: its price and the catalogue's own, its sale while one runs, its status and how many were sold. */
 const adminShopItem = object({
     id: string(),
-    price: string(),
-    listed: string(),
-    sale: object({ price: string(), until: string() }).optional(),
+    price: number({ int: true, min: 1 }),
+    listed: number({ int: true, min: 1 }),
+    sale: object({ price: number({ int: true, min: 1 }), until: string() }).optional(),
     status: enumOf(SHOP_ITEM_STATUSES),
     sold: number()
 });
@@ -546,8 +546,8 @@ export const adminShop = object({ featured: enumOf(SHOP_COLLECTIONS), items: arr
 
 /** One change to a look or a bundle, with its reason: its price, a sale for a time or none, or its status. */
 export const adminShopItemInput = object({
-    price: string({ pattern: WEI }).optional(),
-    sale: union([object({ price: string({ pattern: WEI }), hours: union(SALE_HOURS.map((hours) => literal(hours))) }), literal(false)]).optional(),
+    price: number({ int: true, min: 1 }).optional(),
+    sale: union([object({ price: number({ int: true, min: 1 }), hours: union(SALE_HOURS.map((hours) => literal(hours))) }), literal(false)]).optional(),
     status: enumOf(SHOP_ITEM_STATUSES).optional(),
     reason: said()
 });
@@ -567,26 +567,25 @@ export const adminShopOrdersQuery = object({
     cursor: string({ max: 80 }).optional()
 });
 
-/** An order as the staff read it: what, who paid, for whom when it was a gift, its price in wei, where it stands and its transaction. */
+/** An order as the staff read it: what, who paid, for whom when it was a gift, its price in coins, and where it stands. */
 const adminShopOrder = object({
     id: string(),
     item: string(),
-    price: string(),
+    price: number({ int: true, min: 1 }),
     state: enumOf(ORDER_STATES),
     buyer: playFace,
     for: playFace.optional(),
     at: string(),
     paidAt: string().optional(),
-    hash: string().optional(),
     delivered: boolean().optional(),
     failure: string().optional(),
 
-    /** When the owner last asked NuraChain to refund it, while the order worker still watches for the refund. */
+    /** When the owner last asked to refund it, while the order worker still watches for the refund. */
     refundAsked: string().optional()
 });
 
-/** The orders a page at a time, and the chain they were paid on while the shop runs here, so a transaction can be linked. */
-export const adminShopOrders = object({ rows: array(adminShopOrder), cursor: string().optional(), chainId: number().optional() });
+/** The orders a page at a time. */
+export const adminShopOrders = object({ rows: array(adminShopOrder), cursor: string().optional() });
 
 export const adminLiveRow = object({
     handle: string(),

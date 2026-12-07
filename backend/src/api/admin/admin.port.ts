@@ -161,7 +161,7 @@ function adminKit(deps: AdminPortDeps)
         const [history, games, paid, looks] = await Promise.all([
             team.about(found.id, null),
             match.history(found.id, null),
-            vaults.configured ? stakes.games(found.id, null) : { games: [] },
+            stakes.games(found.id, null),
             shopAdmin.looksOf(found.id)
         ]);
 

@@ -108,17 +108,6 @@ export default function AppShell(props: { children?: MountNode })
             void useDevices().look();
             keepWorker();
 
-            // A session on the browser wallet outlives the page; its key, which signs from here on, is taken back up.
-            void useSession().ready().then(() =>
-            {
-                const signedIn = useSession().account();
-
-                if (signedIn?.address !== undefined)
-                {
-                    useWallet().resumeInBrowser(signedIn.address);
-                }
-            });
-
             startCues(cues, navigate, stops);
             loadStrips(strips, () => setStripped.set(true), stops);
             startParty(stops);

@@ -5,9 +5,7 @@ import { GAMES } from '../../../shared/data/games.ts';
 import { burstOver } from '../../../engine/looks/equip.ts';
 import { createVoices, type SoundHandle } from '../../../engine/core/sound.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
-import { explorerTx, nuraOf } from '../../wallet/lib/nura.ts';
 import { bundleSaving, collectionName, gameOfSlot, itemName, slotsFor } from '../lib/shop.ts';
-import { shortAddress } from '../../wallet/lib/wallet.ts';
 import { namesOf, narrowed } from '../../../shared/lib/search.service.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import type { OverlayProps } from '../../../shared/stores/overlay.store.ts';
@@ -76,12 +74,12 @@ export default function LookSheet(props: OverlayProps & { item: string })
         const price = createMemo(() =>
         {
             const askedNow = asked();
-            return askedNow === null ? '' : locale.n(nuraOf(askedNow.price), { maximumFractionDigits: 4 });
+            return askedNow === null ? '' : locale.n(askedNow.price);
         });
         const was = createMemo(() =>
         {
             const askedNow = asked();
-            return askedNow?.was === undefined ? '' : locale.n(nuraOf(askedNow.was), { maximumFractionDigits: 4 });
+            return askedNow?.was === undefined ? '' : locale.n(askedNow.was);
         });
         const sale = createMemo(() =>
         {
@@ -121,56 +119,26 @@ export default function LookSheet(props: OverlayProps & { item: string })
             return buyingNow !== null && buyingNow.item === props.item;
         });
         const step = createMemo(() => mine() ? buying()!.step : null);
-        const working = createMemo(() =>
-        {
-            const stepNow = step();
-            return stepNow === 'preparing' || stepNow === 'wallet' || stepNow === 'chain';
-        });
+        const working = createMemo(() => step() === 'preparing');
         const finished = createMemo(() => step() === 'done');
         const failed = createMemo(() => step() === 'failed');
         const elsewhere = createMemo(() =>
         {
             const buyingNow = buying();
-            return buyingNow !== null && !mine() && (buyingNow.step === 'preparing' || buyingNow.step === 'wallet' || buyingNow.step === 'chain');
+            return buyingNow !== null && !mine() && buyingNow.step === 'preparing';
         });
         const open = createMemo(() => may() !== null);
-        const refusedWallet = createMemo(() => may() === 'shop-wallet');
         const refusedMinor = createMemo(() => may() === 'shop-minor');
         const buyable = createMemo(() => may() === 'yes' && !shut() && !owned() && asked() !== null && !working() && !elsewhere());
         const givable = createMemo(() => may() === 'yes' && held()?.open === true && asked() !== null && !working() && !elsewhere() && !finished());
         const priced = createMemo(() => (buyable() || shut()) && !owned() && asked() !== null);
         const usable = createMemo(() => open() && owned() && !bundled() && !working());
         const wholly = createMemo(() => bundled() && owned());
-        const quoted = createMemo(() => mine() ? buying()!.order?.price ?? null : null);
-        const paying = createMemo(() =>
-        {
-            const quotedNow = quoted();
-            return quotedNow === null ? price() : locale.n(nuraOf(quotedNow), { maximumFractionDigits: 4 });
-        });
-        const stepWords = createMemo(() => { const stepNow = step(); return stepNow === 'wallet'
-            ? locale.t('shop.step.wallet', { price: paying(), address: shortAddress(buying()?.from ?? '') })
-            : locale.t(stepNow === 'chain' ? 'shop.step.chain' : 'shop.step.preparing'); });
-        const link = createMemo(() =>
-        {
-            const buyingNow = buying();
-            return buyingNow?.hash === null || buyingNow?.hash === undefined || buyingNow.chainId === null
-                ? null
-                : explorerTx(buyingNow.chainId, buyingNow.hash);
-        });
-        const linked = createMemo(() => mine() && link() !== null);
         const recipient = createMemo(() => buying()?.for ?? null);
         const doneWords = createMemo(() => { const recipientNow = recipient(); return recipientNow !== null
             ? locale.t('shop.step.sent', { name: people.byHandle(recipientNow)?.displayName ?? recipientNow })
-            : locale.t(buying()?.said === 'shop.step.nothing' ? 'shop.step.nothing' : 'shop.step.mine'); });
-        const short = createMemo(() => mine() ? buying()!.short : null);
-        const shortWords = createMemo(() => { const shortNow = short(); return shortNow === null
-            ? ''
-            : shortNow.held === null
-                ? locale.t('shop.shortPlain')
-                : locale.t('shop.short', { price: locale.n(nuraOf(shortNow.price), { maximumFractionDigits: 4 }), held: locale.n(nuraOf(shortNow.held), { maximumFractionDigits: 4 }) }); });
-        const isShort = createMemo(() => short() !== null);
+            : locale.t('shop.step.mine'); });
         const failWords = createMemo(() => locale.t(buying()?.said ?? 'common.actionFailed'));
-        const plainFail = createMemo(() => failed() && !isShort());
         const friends = createMemo(() => narrowed(social.friends(), query(), (handle) => namesOf({ displayName: people.byHandle(handle)?.displayName ?? handle, handle })));
         const lonely = createMemo(() => social.friends().length === 0);
         const nobody = createMemo(() => !lonely() && friends().length === 0);
@@ -390,14 +358,14 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                 children: () => h('div', { class: 'flex flex-wrap items-baseline gap-x-2 gap-y-1' },
                                     h('span', { class: 'text-ui-2xl font-bold text-text' },
                                         h('span', { class: 'tally' }, () => price()),
-                                        ' ', () => locale.plural('wallet.unit', nuraOf(asked()?.price ?? '0'))
+                                        ' ', () => locale.plural('wallet.unit', asked()?.price ?? 0)
                                     ),
                                     Show({
                                         get when() { return onSale(); },
                                         children: () => [
                                             h('s', { class: 'text-ui-sm text-faint' },
                                                 h('span', { class: 'tally' }, () => was()),
-                                                ' ', () => locale.plural('wallet.unit', nuraOf(asked()?.was ?? '0'))
+                                                ' ', () => locale.plural('wallet.unit', asked()?.was ?? 0)
                                             ),
                                             h('span', { class: 'text-ui-xs text-gold' }, () => sale())
                                         ]
@@ -409,12 +377,6 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                 children: () => h('p', { class: 'flex items-center gap-2 text-ui-sm font-semibold text-live' },
                                     Icon({ name: 'selected', get size() { return 15; } }),
                                     () => locale.t('shop.owned')
-                                )
-                            }),
-                            Show({
-                                get when() { return refusedWallet(); },
-                                children: () => h('p', { class: 'rounded-tile border border-line bg-sunk p-3 text-ui-sm text-muted' },
-                                    () => locale.t('shop.may.wallet')
                                 )
                             }),
                             Show({
@@ -437,19 +399,7 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                     },
                                     Spinner({ get size() { return 16; } }),
                                     h('div', { class: 'flex min-w-0 flex-col gap-1' },
-                                        h('p', { class: 'text-ui-sm text-text' }, () => stepWords()),
-                                        Show({
-                                            get when() { return linked(); },
-                                            children: () => h('a',
-                                                {
-                                                    target: '_blank',
-                                                    rel: 'noopener noreferrer',
-                                                    class: 'text-ui-sm font-semibold text-accent underline-offset-2 hover:underline',
-                                                    href: () => link() ?? ''
-                                                },
-                                                () => locale.t('shop.step.transaction')
-                                            )
-                                        })
+                                        h('p', { class: 'text-ui-sm text-text' }, () => locale.t('shop.step.preparing'))
                                     )
                                 )
                             }),
@@ -467,19 +417,7 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                         class: 'shrink-0 text-live'
                                     }),
                                     h('div', { class: 'flex min-w-0 flex-col gap-1' },
-                                        h('p', { class: 'text-ui-sm font-semibold text-text' }, () => doneWords()),
-                                        Show({
-                                            get when() { return linked(); },
-                                            children: () => h('a',
-                                                {
-                                                    target: '_blank',
-                                                    rel: 'noopener noreferrer',
-                                                    class: 'text-ui-sm font-semibold text-accent underline-offset-2 hover:underline',
-                                                    href: () => link() ?? ''
-                                                },
-                                                () => locale.t('shop.step.transaction')
-                                            )
-                                        })
+                                        h('p', { class: 'text-ui-sm font-semibold text-text' }, () => doneWords())
                                     )
                                 )
                             }),
@@ -491,16 +429,7 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                         class: 'flex flex-col gap-2 rounded-tile border border-gold/40 bg-gold/10 p-3',
                                         'data-buy-step': 'failed'
                                     },
-                                    Show({
-                                        get when() { return plainFail(); },
-                                        children: () => h('p', { class: 'text-ui-sm text-text' }, () => failWords())
-                                    }),
-                                    Show({
-                                        get when() { return isShort(); },
-                                        children: () => [
-                                            h('p', { class: 'text-ui-sm text-text' }, () => shortWords()),
-                                        ]
-                                    })
+                                    h('p', { class: 'text-ui-sm text-text' }, () => failWords())
                                 )
                             }),
                             Show({

@@ -1,11 +1,9 @@
 import { createMemo, h, Show, componentScope } from 'azerothjs';
 
 import type { ShopOrderView } from '../../../shared/api/api.ts';
-import { explorerTx, nuraOf } from '../../wallet/lib/nura.ts';
 import { itemName, ORDER_TONES } from '../lib/shop.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { usePeople } from '../../social/stores/people.store.ts';
-import { useShop } from '../stores/shop.store.ts';
 import Badge from '../../../shared/ui/badge.ts';
 
 export default function OrderRow(props: { order: ShopOrderView })
@@ -13,11 +11,10 @@ export default function OrderRow(props: { order: ShopOrderView })
     return componentScope(() =>
     {
         const locale = useLocale();
-        const shop = useShop();
         const people = usePeople();
         const item = createMemo(() => props.order.item);
         const name = createMemo(() => itemName(item(), locale));
-        const price = createMemo(() => locale.n(nuraOf(props.order.price), { maximumFractionDigits: 4 }));
+        const price = createMemo(() => locale.n(props.order.price));
         const at = createMemo(() => locale.date(Date.parse(props.order.at), { dateStyle: 'medium' }));
         const recipient = createMemo(() => props.order.for ?? null);
         const gift = createMemo(() => recipient() !== null);
@@ -31,15 +28,6 @@ export default function OrderRow(props: { order: ShopOrderView })
         });
         const state = createMemo(() => props.order.state);
         const stateWords = createMemo(() => locale.t(`shop.order.${ state() }`));
-        const held = createMemo(() => shop.state());
-        const link = createMemo(() =>
-        {
-            const heldNow = held();
-            return props.order.hash === undefined || heldNow === null || !heldNow.open
-                ? null
-                : explorerTx(heldNow.chainId, props.order.hash);
-        });
-        const linked = createMemo(() => link() !== null);
 
         return h('div', { class: 'flex items-center gap-3 py-2.5' },
             h('img',
@@ -56,25 +44,13 @@ export default function OrderRow(props: { order: ShopOrderView })
             h('span', { class: 'flex min-w-0 flex-1 flex-col gap-0.5' },
                 h('span', { class: 'truncate text-ui-sm font-semibold text-text' }, () => name()),
                 h('span', { class: 'flex flex-wrap items-center gap-x-2 text-ui-xs text-muted' },
-                    h('span', {}, h('span', { class: 'tally' }, () => price()), ' ', () => locale.plural('wallet.unit', nuraOf(props.order.price))),
+                    h('span', {}, h('span', { class: 'tally' }, () => price()), ' ', () => locale.plural('wallet.unit', props.order.price)),
                     Show({ get when() { return gift(); }, children: () => h('span', { dir: 'auto' }, () => forWords()) }),
                     h('span', {}, () => at())
                 )
             ),
             h('span', { class: 'flex shrink-0 flex-col items-end gap-1' },
                 Badge({ dot: true, get text() { return stateWords(); }, get tone() { return ORDER_TONES[state()]; } }),
-                Show({
-                    get when() { return linked(); },
-                    children: () => h('a',
-                        {
-                            target: '_blank',
-                            rel: 'noreferrer noopener',
-                            class: 'text-ui-xs font-semibold text-accent',
-                            href: () => link() ?? ''
-                        },
-                        () => locale.t('shop.step.transaction')
-                    )
-                })
             )
         );
     });

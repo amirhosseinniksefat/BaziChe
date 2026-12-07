@@ -2,7 +2,6 @@ import { createMemo, h, Show, componentScope } from 'azerothjs';
 
 import { lookOf } from '../../../../../backend/src/contract.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
-import { nuraOf } from '../../wallet/lib/nura.ts';
 import { itemName } from '../lib/shop.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 import { useShop } from '../stores/shop.store.ts';
@@ -25,12 +24,12 @@ export default function LookCard(props: { item: string; onOpen: (item: string) =
         const price = createMemo(() =>
         {
             const askedNow = asked();
-            return askedNow === null ? '' : locale.n(nuraOf(askedNow.price), { maximumFractionDigits: 2 });
+            return askedNow === null ? '' : locale.n(askedNow.price);
         });
         const was = createMemo(() =>
         {
             const askedNow = asked();
-            return askedNow?.was === undefined ? '' : locale.n(nuraOf(askedNow.was), { maximumFractionDigits: 2 });
+            return askedNow?.was === undefined ? '' : locale.n(askedNow.was);
         });
         const cut = createMemo(() => priced() && was() !== '');
 
@@ -88,7 +87,7 @@ export default function LookCard(props: { item: string; onOpen: (item: string) =
                         get when() { return priced(); },
                         children: () => h('span', { class: 'font-semibold text-text' },
                             h('span', { class: 'tally' }, () => price()),
-                            ' ', () => locale.plural('wallet.unit', nuraOf(asked()?.price ?? '0'))
+                            ' ', () => locale.plural('wallet.unit', asked()?.price ?? 0)
                         )
                     }),
                     Show({

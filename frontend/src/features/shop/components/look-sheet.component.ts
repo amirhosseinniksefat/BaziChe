@@ -1,7 +1,6 @@
 import { untrack, createSignal, createMemo, onMount, createEffect, h, Show, For, componentScope } from 'azerothjs';
 
 import { bundleOf, lookOf, PROFILE_SLOTS, type ShopSlot } from '../../../../../backend/src/contract.ts';
-import { NURA_PURCHASE_URL } from '../../wallet/data/chain.ts';
 import { GAMES } from '../../../shared/data/games.ts';
 import { burstOver } from '../../../engine/looks/equip.ts';
 import { createVoices, type SoundHandle } from '../../../engine/core/sound.ts';
@@ -500,15 +499,6 @@ export default function LookSheet(props: OverlayProps & { item: string })
                                         get when() { return isShort(); },
                                         children: () => [
                                             h('p', { class: 'text-ui-sm text-text' }, () => shortWords()),
-                                            h('a',
-                                                {
-                                                    target: '_blank',
-                                                    rel: 'noopener noreferrer',
-                                                    class: 'inline-flex min-h-11 items-center self-start text-ui-sm font-semibold text-accent underline-offset-2 hover:underline',
-                                                    href: NURA_PURCHASE_URL
-                                                },
-                                                () => locale.t('shop.getNura')
-                                            )
                                         ]
                                     })
                                 )

@@ -9,6 +9,11 @@ export const play = {
     'games.live.playingLabel': { one: 'playing now', other: 'playing now' },
     'games.live.online': 'Online',
     'home.friends.title': 'Friends online',
+    'home.hello': 'Welcome back',
+    'home.lead': 'Pick a game and play — free tables are open.',
+    'home.quickPlay': 'Quick play',
+    'home.balance': 'Balance',
+    'home.games': 'Games',
 
     'games.leadSoon': 'The ones still being built say so on the card.',
     'games.leadPaused': 'A game that is paused says so on its card.',

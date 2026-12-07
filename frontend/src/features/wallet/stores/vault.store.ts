@@ -28,8 +28,6 @@ export const VAULT_COPY: Record<VaultOutcome, MessageKey> = {
 const RECEIPT_WAIT_MS = 1_500;
 const RECEIPT_TRIES = 40;
 
-export type Signed = { signature: string } | { said: MessageKey };
-
 export interface VaultApi
 {
     state: Getter<VaultState | null>;
@@ -44,12 +42,7 @@ export interface VaultApi
     listen(): () => void;
     accept(): Promise<MessageKey | null>;
     rest(days: 1 | 7 | 30): Promise<MessageKey | null>;
-    deposit(wei: bigint): Promise<MessageKey | null>;
-    withdraw(wei: bigint): Promise<MessageKey | null>;
-    reclaim(escrowId: string): Promise<MessageKey | null>;
     send(compose: () => Promise<WalletCall>, onHash?: (hash: string) => Promise<unknown>): Promise<MessageKey | null>;
-    signStake(tableId: string): Promise<Signed>;
-    signSearch(game: string, stake: string): Promise<Signed>;
     reset(): void;
 }
 
@@ -87,8 +80,6 @@ export const useVault = createStore((): VaultApi =>
         { name: 'vault.state' }
     );
 
-    const held = () => untrack(() => state.data()) ?? null;
-
     const settled = (hash: string): Promise<boolean | null> =>
         new Promise((resolve) =>
         {
@@ -119,7 +110,7 @@ export const useVault = createStore((): VaultApi =>
             look();
         });
 
-    const ours = (chainId: number) => readyToSend(wallet, account.address(), chainId);
+    const ours = (call: WalletCall) => readyToSend(wallet, call.from, call.chainId);
 
     const sent = async (compose: () => Promise<WalletCall>, onHash?: (hash: string) => Promise<unknown>): Promise<MessageKey | null> =>
     {
@@ -133,7 +124,7 @@ export const useVault = createStore((): VaultApi =>
         try
         {
             const call = await compose();
-            const blocked = await ours(call.chainId);
+            const blocked = await ours(call);
 
             if (blocked !== null)
             {
@@ -170,35 +161,6 @@ export const useVault = createStore((): VaultApi =>
         finally
         {
             setBusy(false);
-        }
-    };
-
-    const signed = async (terms: () => Promise<{ typedData: string }>): Promise<Signed> =>
-    {
-        const vault = held();
-
-        if (vault === null || !vault.configured)
-        {
-            return { said: 'tables.refused.paid-off' };
-        }
-
-        try
-        {
-            const blocked = await ours(vault.chainId);
-
-            if (blocked !== null)
-            {
-                return { said: VAULT_COPY[blocked] };
-            }
-
-            const { typedData } = await terms();
-            const signature = await wallet.signTyped(typedData);
-
-            return signature === null ? { said: VAULT_COPY[REFUSAL_OF[wallet.failure() ?? 'unknown']] } : { signature };
-        }
-        catch (error)
-        {
-            return { said: refusedBy(error) };
         }
     };
 
@@ -278,17 +240,7 @@ export const useVault = createStore((): VaultApi =>
 
         rest: (days) => answered(() => client.vault.rest({ input: { days } })),
 
-        deposit: (wei) => sent(() => client.vault.deposit({ input: { amount: wei.toString() } })),
-
-        withdraw: (wei) => sent(() => client.vault.withdraw({ input: { amount: wei.toString() } })),
-
-        reclaim: (escrowId) => sent(() => client.vault.reclaim({ input: { id: escrowId } })),
-
         send: sent,
-
-        signStake: (tableId) => signed(() => client.tables.stake({ params: { id: tableId } })),
-
-        signSearch: (game, stake) => signed(() => client.tables.quickStake({ input: { game, stake } })),
 
         reset()
         {

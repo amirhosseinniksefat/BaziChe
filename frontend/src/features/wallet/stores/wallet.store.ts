@@ -1,15 +1,13 @@
 import { createStore, createSignal, untrack, type Getter } from 'azerothjs';
 
 import { NURA_CHAIN, chainIsConfigured } from '../data/chain.ts';
-import { keyStore, type DeviceKeys } from '../../../shared/crypto/device-keys.ts';
-import { BROWSER_WALLET_RDNS, browserAddress, browserKey, browserWalletProvider, heldBrowserKey, isBrowserWallet, keepBrowserKey } from '../lib/browser-wallet.ts';
+import { isBrowserWallet } from '../lib/browser-wallet.ts';
 import {
     detect,
     discoverWallets,
     failureOf,
     permitted,
     personalSign,
-    rdnsOf,
     readAccounts,
     readChainId,
     sendTransaction,
@@ -22,12 +20,8 @@ import {
     type Eip1193Provider,
     type WalletFailure
 } from '../lib/wallet.ts';
-import { namesDevice } from '../../../../../backend/src/contract.ts';
-import { client, ApiError, type Account } from '../../../shared/api/api.ts';
-import { useDevice } from '../../../shared/stores/device.store.ts';
-import { useLocale } from '../../../shared/i18n/locale.store.ts';
 
-export type WalletStatus = 'idle' | 'connecting' | 'signing' | 'connected' | 'error';
+export type WalletStatus = 'idle' | 'connecting' | 'connected' | 'error';
 
 export interface Suspended
 {
@@ -49,20 +43,13 @@ export interface WalletApi
 
     /** Whether the provider in use is this browser's own wallet rather than an extension (`lib/browser-wallet.ts`). */
     inBrowser: Getter<boolean>;
-    connect(): Promise<Account | null>;
 
     /**
-     * Signs in with the browser wallet: with `secret` when one was imported, otherwise with the key
-     * this browser already holds, made now if it holds none. Null when nothing can be kept here to sign with.
+     * Connects a wallet provider so its address can sign chain transactions (donations, the
+     * forecast markets, the admin vault). It signs nobody in any more: the account is a
+     * username and password, and a wallet is only a signer. Answers with the connected address.
      */
-    connectInBrowser(secret?: string): Promise<Account | null>;
-
-    /**
-     * Takes the browser wallet back up after a reload, for a session on `address`: the session
-     * outlives the page, and the device messages it signs later need the key in hand. False when
-     * this browser holds no key for that address.
-     */
-    resumeInBrowser(address: string): boolean;
+    connect(): Promise<string | null>;
 
     /**
      * Asks the connected wallet to sign a message the SERVER composed.
@@ -100,42 +87,6 @@ export interface WalletApi
     start(): () => void;
     stop(): void;
     reset(): void;
-}
-
-function serverFailure(error: unknown)
-{
-    return error instanceof ApiError && error.status === 429 ? 'busy' : 'unavailable';
-}
-
-const toldOf = (details: unknown, key: string) =>
-{
-    const value: unknown = typeof details === 'object' && details !== null ? Reflect.get(details, key) : undefined;
-
-    return typeof value === 'string' ? value : null;
-};
-
-function suspensionOf(error: unknown)
-{
-    if (!(error instanceof ApiError) || error.status !== 403 || error.code !== 'suspended')
-    {
-        return null;
-    }
-
-    const until = toldOf(error.details, 'until');
-    const vault = toldOf(error.details, 'vault');
-    const held: Suspended = { category: toldOf(error.details, 'category') ?? 'other' };
-
-    if (until !== null)
-    {
-        held.until = until;
-    }
-
-    if (vault !== null)
-    {
-        held.vault = vault;
-    }
-
-    return held;
 }
 
 export const useWallet = createStore(() =>
@@ -225,42 +176,6 @@ export const useWallet = createStore(() =>
     const why = (step: string, reason: unknown) =>
     {
         console.warn('[wallet]', step, reason);
-    };
-
-    const heldKeys = async (): Promise<DeviceKeys | null> =>
-    {
-        const store = keyStore();
-        if (!store.available())
-        {
-            return null;
-        }
-        try
-        {
-            return await store.load();
-        }
-        catch (error)
-        {
-            why('keys', error);
-            return null;
-        }
-    };
-
-    const newKeys = async (): Promise<DeviceKeys | null> =>
-    {
-        const store = keyStore();
-        if (!store.available())
-        {
-            return null;
-        }
-        try
-        {
-            return await store.mint();
-        }
-        catch (error)
-        {
-            why('keys', error);
-            return null;
-        }
     };
 
     const release = () =>
@@ -447,8 +362,6 @@ export const useWallet = createStore(() =>
             setAddress(account);
             setChainId(await readChainId(wallet).catch(() => ''));
 
-            const own = isBrowserWallet(wallet);
-
             if (chainIsConfigured())
             {
                 if (!(await switchChain(wallet, NURA_CHAIN)))
@@ -462,71 +375,10 @@ export const useWallet = createStore(() =>
                 }
             }
 
-            setStatus('signing');
-
-            const held = await heldKeys();
-            let keys = held ?? await newKeys();
-
-            let challenge;
-            try
-            {
-                challenge = await client.auth.challenge({ input: { address: account, ...(keys === null ? {} : { device: keys.id }) } });
-
-                const fresh = held !== null && namesDevice(challenge.message, held.id) ? await newKeys() : null;
-
-                if (fresh !== null)
-                {
-                    keys = fresh;
-                    challenge = await client.auth.challenge({ input: { address: account, device: fresh.id } });
-                }
-            }
-            catch (error)
-            {
-                why('auth.challenge', error);
-                setFailure(serverFailure(error));
-                setStatus('error');
-                return null;
-            }
-
-            let signature: string;
-            try
-            {
-                signature = await personalSign(wallet, account, challenge.message);
-            }
-            catch (error)
-            {
-                why('personal_sign', error);
-                setFailure(failureOf(error));
-                setStatus('error');
-                return null;
-            }
-
-            try
-            {
-                const label = useLocale().t(useDevice().posture() === 'phone' ? 'wallet.thisPhone' : 'wallet.thisBrowser');
-                const established = await client.auth.wallet({
-                    input: {
-                        address: account,
-                        nonce: challenge.nonce,
-                        signature,
-                        providerRdns: own ? BROWSER_WALLET_RDNS : rdnsOf(wallet),
-                        ...(keys === null ? {} : { device: { ...keys, label } })
-                    }
-                });
-
-                setStatus('connected');
-                return established.account ?? null;
-            }
-            catch (error)
-            {
-                const held = suspensionOf(error);
-
-                why('auth.wallet', error);
-                setSuspension(held);
-                setFailure(held !== null ? 'suspended' : error instanceof ApiError && error.status === 401 ? 'rejected' : serverFailure(error));
-                setStatus('error');
-                return null;
-            }
+            // No sign-in follows: the wallet only ever signs chain transactions now, and the
+            // account it signs for is the one already signed in with a username and password.
+            setStatus('connected');
+            return account;
         },
 
         async reach()
@@ -552,40 +404,6 @@ export const useWallet = createStore(() =>
                 setFailure(failureOf(error));
                 return null;
             }
-        },
-
-        async connectInBrowser(secret)
-        {
-            const key = secret ?? browserKey();
-
-            if (key === null || (secret !== undefined && !keepBrowserKey(secret)))
-            {
-                why('browser wallet', 'this browser keeps nothing, so its key would be gone on the next visit');
-                setFailure('unknown');
-                setStatus('error');
-                return null;
-            }
-
-            api.adopt(browserWalletProvider(key));
-            return api.connect();
-        },
-
-        resumeInBrowser(signedIn)
-        {
-            const held = heldBrowserKey();
-
-            if (held === null || browserAddress(held) !== signedIn.toLowerCase())
-            {
-                return false;
-            }
-
-            if (!isBrowserWallet(injected))
-            {
-                api.adopt(browserWalletProvider(held));
-            }
-            setAddress(browserAddress(held));
-            setStatus('connected');
-            return true;
         },
 
         adopt(next)

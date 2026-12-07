@@ -178,7 +178,7 @@ export function createShopMoney(db: DataSource, shop: ShopChain)
 
                 const buyer = await tx.getRepository(User).findOneByOrFail({ id: now.buyerId });
 
-                await record(tx, actor, { kind: 'shop-refund', person: { id: buyer.id, handle: buyer.handle }, reason, details: { order: now.id, item: now.itemId, price: now.price } });
+                await record(tx, actor, { kind: 'shop-refund', person: { id: buyer.id, handle: buyer.handle }, reason, details: { order: now.id, item: now.itemId, price: String(now.price) } });
             });
 
             return call;

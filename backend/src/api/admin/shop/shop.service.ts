@@ -21,8 +21,8 @@ const ORDERED = SHOP_COLLECTIONS.flatMap((collection) => [...LOOKS.filter((look)
 /** One change the staff make to a look or a bundle: its price, a sale for a time or the end of one (`false`), or its status. */
 export interface ShopChange
 {
-    price?: string;
-    sale?: { price: string; hours: SaleHours } | false;
+    price?: number;
+    sale?: { price: number; hours: SaleHours } | false;
     status?: ShopItemStatus;
 }
 
@@ -38,8 +38,8 @@ export interface OrderFilters
 interface ItemRow
 {
     id: string;
-    price: string;
-    sale_price: string | null;
+    price: number;
+    sale_price: number | null;
     sale_until: Date | null;
     status: ShopItemStatus;
     sold: number;
@@ -47,8 +47,8 @@ interface ItemRow
 
 interface HeldRow
 {
-    price: string;
-    sale_price: string | null;
+    price: number;
+    sale_price: number | null;
     running: boolean;
     status: ShopItemStatus;
 }
@@ -72,11 +72,10 @@ export interface Owner
 interface OrderRow extends Keyed
 {
     item_id: string;
-    price: string;
+    price: number;
     state: OrderState;
     created_at: Date;
     paid_at: Date | null;
-    tx_hash: string | null;
     delivered: boolean | null;
     failure: string | null;
     refund_asked: Date | null;
@@ -98,9 +97,9 @@ const face = (handle: string, displayName: string, hue: number, avatar: string |
     ...(avatar === null ? {} : { avatar })
 });
 
-const listedOf = (id: string) => (lookOf(id) ?? bundleOf(id))?.price.toString() ?? '0';
+const listedOf = (id: string) => (lookOf(id) ?? bundleOf(id))?.price ?? 0;
 
-const below = (one: string, other: string) => BigInt(one) < BigInt(other);
+const below = (one: number, other: number) => one < other;
 
 /** Admin › Shop: the catalogue as the staff run it, each change to it written to the log, the featured collection, and the orders. */
 export function createShopAdmin(db: DataSource)
@@ -118,13 +117,13 @@ export function createShopAdmin(db: DataSource)
     };
 
     /** A sale that has run out is no sale, so it is never shown and never stands in the way of a price. */
-    const setSale = async (tx: EntityManager, id: string, sale: { price: string; hours: SaleHours } | null) =>
+    const setSale = async (tx: EntityManager, id: string, sale: { price: number; hours: SaleHours } | null) =>
     {
         await tx.createQueryBuilder()
             .update(ShopItem)
             .set(sale === null
-                ? { salePrice: null, saleUntil: null, updatedAt: () => 'now()' }
-                : { salePrice: sale.price, saleUntil: () => `now() + cast(:hours as int) * interval '1 hour'`, updatedAt: () => 'now()' })
+                ? { salePrice: null, saleUntil: null }
+                : { salePrice: sale.price, saleUntil: () => `now() + cast(:hours as int) * interval '1 hour'` })
             .where('id = :id', { id, ...(sale === null ? {} : { hours: sale.hours }) })
             .execute();
     };
@@ -134,8 +133,8 @@ export function createShopAdmin(db: DataSource)
         {
             const rows = await db.getRepository(ShopItem).createQueryBuilder('i')
                 .select('i.id', 'id')
-                .addSelect('i.price::text', 'price')
-                .addSelect('case when i.sale_until > now() then i.sale_price::text end', 'sale_price')
+                .addSelect('i.price', 'price')
+                .addSelect('case when i.sale_until > now() then i.sale_price end', 'sale_price')
                 .addSelect('case when i.sale_until > now() then i.sale_until end', 'sale_until')
                 .addSelect('i.status', 'status')
                 .addSelect(`(select count(*) from shop_orders o where o.item_id = i.id and o.state = 'paid')::int`, 'sold')
@@ -173,8 +172,8 @@ export function createShopAdmin(db: DataSource)
             return await db.transaction(async (tx) =>
             {
                 const held = await tx.getRepository(ShopItem).createQueryBuilder('i')
-                    .select('i.price::text', 'price')
-                    .addSelect('i.sale_price::text', 'sale_price')
+                    .select('i.price', 'price')
+                    .addSelect('i.sale_price', 'sale_price')
                     .addSelect('coalesce(i.sale_until > now(), false)', 'running')
                     .addSelect('i.status', 'status')
                     .where('i.id = :id', { id })
@@ -206,8 +205,8 @@ export function createShopAdmin(db: DataSource)
                         await setSale(tx, id, null);
                     }
 
-                    await tx.getRepository(ShopItem).update({ id }, { price: change.price, updatedAt: () => 'now()' });
-                    await log({ field: 'price', from: held.price, to: change.price });
+                    await tx.getRepository(ShopItem).update({ id }, { price: change.price });
+                    await log({ field: 'price', from: String(held.price), to: String(change.price) });
 
                     return true;
                 }
@@ -220,7 +219,7 @@ export function createShopAdmin(db: DataSource)
                     }
 
                     await setSale(tx, id, null);
-                    await log({ field: 'sale', from: running });
+                    await log({ field: 'sale', from: String(running) });
 
                     return true;
                 }
@@ -233,7 +232,7 @@ export function createShopAdmin(db: DataSource)
                     }
 
                     await setSale(tx, id, change.sale);
-                    await log({ field: 'sale', ...(running === null ? {} : { from: running }), to: change.sale.price, hours: String(change.sale.hours) });
+                    await log({ field: 'sale', ...(running === null ? {} : { from: String(running) }), to: String(change.sale.price), hours: String(change.sale.hours) });
 
                     return true;
                 }
@@ -243,7 +242,7 @@ export function createShopAdmin(db: DataSource)
                     return false;
                 }
 
-                await tx.getRepository(ShopItem).update({ id }, { status: change.status, updatedAt: () => 'now()' });
+                await tx.getRepository(ShopItem).update({ id }, { status: change.status });
                 await log({ field: 'status', from: held.status, to: change.status });
 
                 return true;
@@ -252,7 +251,7 @@ export function createShopAdmin(db: DataSource)
 
         /**
          * Every price in the shop moved by one percentage, under every row's lock, written to the log
-         * once with the reason (`repriced` says how: looks to whole NURA, bundles from their looks,
+         * once with the reason (`repriced` says how: looks to whole coins, bundles from their looks,
          * running sales with them). Answers how many items it changed.
          */
         async reprice(actor: Actor, percent: number, reason: string)
@@ -265,10 +264,10 @@ export function createShopAdmin(db: DataSource)
             return await db.transaction(async (tx) =>
             {
                 const rows = await tx.query(
-                    `select id, price::text as price, case when sale_until > now() then sale_price::text end as sale
+                    `select id, price, case when sale_until > now() then sale_price end as sale
                        from shop_items order by id for update`
-                ) as { id: string; price: string; sale: string | null }[];
-                const held = new Map<string, Priced>(rows.map((row) => [row.id, { price: BigInt(row.price), sale: row.sale === null ? null : BigInt(row.sale) }]));
+                ) as { id: string; price: number; sale: number | null }[];
+                const held = new Map<string, Priced>(rows.map((row) => [row.id, { price: row.price, sale: row.sale }]));
                 const next = repriced(held, percent);
                 const moved = [...next].filter(([id, item]) => item.price !== held.get(id)?.price || item.sale !== held.get(id)?.sale);
 
@@ -278,9 +277,8 @@ export function createShopAdmin(db: DataSource)
                         `update shop_items i
                             set price = n.price,
                                 sale_price = case when i.sale_until > now() then n.sale end,
-                                sale_until = case when i.sale_until > now() and n.sale is not null then i.sale_until end,
-                                updated_at = now()
-                           from unnest($1::text[], $2::numeric[], $3::numeric[]) as n(id, price, sale)
+                                sale_until = case when i.sale_until > now() and n.sale is not null then i.sale_until end
+                           from unnest($1::text[], $2::int[], $3::int[]) as n(id, price, sale)
                           where i.id = n.id`,
                         [moved.map(([id]) => id), moved.map(([, item]) => item.price.toString()), moved.map(([, item]) => item.sale?.toString() ?? null)]
                     );
@@ -403,11 +401,10 @@ export function createShopAdmin(db: DataSource)
                 .select('o.id', 'id')
                 .addSelect(keyOf('o.created_at'), 'at_key')
                 .addSelect('o.item_id', 'item_id')
-                .addSelect('o.price::text', 'price')
+                .addSelect('o.price', 'price')
                 .addSelect('o.state', 'state')
                 .addSelect('o.created_at', 'created_at')
                 .addSelect('o.paid_at', 'paid_at')
-                .addSelect('o.tx_hash', 'tx_hash')
                 .addSelect('o.delivered', 'delivered')
                 .addSelect('o.failure', 'failure')
                 .addSelect(`case when o.state = 'paid' and ${ refundAsked('o.id') } then (select max(a.created_at) from staff_actions a where a.kind = 'shop-refund' and a.details ->> 'order' = o.id::text) end`, 'refund_asked')
@@ -462,7 +459,6 @@ export function createShopAdmin(db: DataSource)
                     ...(row.gift ? { for: face(row.for_handle, row.for_name, row.for_hue, row.for_avatar) } : {}),
                     at: row.created_at.toISOString(),
                     ...(row.paid_at === null ? {} : { paidAt: row.paid_at.toISOString() }),
-                    ...(row.tx_hash === null ? {} : { hash: row.tx_hash }),
                     ...(row.delivered === null ? {} : { delivered: row.delivered }),
                     ...(row.failure === null ? {} : { failure: row.failure }),
                     ...(row.refund_asked === null ? {} : { refundAsked: row.refund_asked.toISOString() })

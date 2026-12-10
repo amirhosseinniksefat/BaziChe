@@ -13,7 +13,7 @@ export const play: Pick<Dictionary, keyof typeof reference> = {
     'games.live.online': 'آنلاین',
     'home.friends.title': 'دوستای آنلاین',
     'home.hello': 'خوش برگشتی',
-    'home.lead': 'یک بازی انتخاب کن و بازی کن — میزهای رایگان بازند.',
+    'home.lead': 'یک بازی انتخاب کن و بازی کن — ورودی هر میز ۱۰۰ سکه است.',
     'home.quickPlay': 'بازی سریع',
     'home.balance': 'موجودی',
     'home.games': 'بازی‌ها',

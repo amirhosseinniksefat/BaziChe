@@ -4,12 +4,12 @@ import Button from '../../../shared/ui/button.ts';
 import Toggle from '../../../shared/ui/switch.ts';
 import Segmented, { type SegmentItem } from '../../../shared/ui/segmented.ts';
 import SheetHeader from '../../../shared/ui/sheet-header.ts';
-import { STAKE_LADDER } from '../../../../../backend/src/contract.ts';
+import { STAKE_LADDER, TABLE_ENTRY_FEE } from '../../../../../backend/src/contract.ts';
 import type { GameId } from '../../../shared/data/games.ts';
-import { formatsOf, type TableMode } from '../data/tables.ts';
+import { formatsOf } from '../data/tables.ts';
 import { faceOf, paceOf } from '../lib/clocks.ts';
 import { openTable } from '../lib/open-table.ts';
-import { cubeAsked, fitted, recallAsk, rememberAsk } from '../lib/quick-asks.ts';
+import { cubeAsked, fitted, recallAsk, rememberAsk, type QuickAsk } from '../lib/quick-asks.ts';
 import { useCatalogue } from '../stores/catalogue.store.ts';
 import { useLobby } from '../stores/lobby.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
@@ -20,9 +20,8 @@ import PaidTerms from './paid-terms.component.ts';
 
 const BLINDS = ['low', 'mid', 'high'] as const;
 
-/** The option that asks for no particular value, and the free seat among the stakes. */
+/** The option that asks for no particular value. There is no free seat any more: every table costs the entry. */
 const ANY = 'any';
-const FREE = 'free';
 
 export default function QuickFinder(props: OverlayProps & { game: GameId })
 {
@@ -41,13 +40,11 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
             const entry = catalogue.games.find((one) => one.id === props.game);
             return entry === undefined ? undefined : locale.t(entry.nameKey);
         });
-        const [ask, setAsk] = createSignal(recallAsk(props.game, catalogue.rules(props.game)));
+        const [ask, setAsk] = createSignal<QuickAsk>({ ...recallAsk(props.game, catalogue.rules(props.game)), mode: 'live' });
         const [pending, setPending] = createSignal(false);
-        const [stake, setStake] = createSignal(null as string | null);
         const rules = createMemo(() => catalogue.rules(game()));
         const formats = createMemo(() => formatsOf(rules()));
         const sized = createMemo(() => formats().length > 1);
-        const paced = createMemo(() => rules().modes.length > 1);
         const aimed = createMemo(() => rules().targets.length > 1);
         const cubed = createMemo(() => cubeAsked(ask(), rules()));
         const staked = createMemo(() => rules().hasBlinds);
@@ -79,12 +76,17 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
         });
         const offering = createMemo(() => mode() === 'live' && (paying() || paidOff() || needsTerms()));
         const ladder = createMemo(() => vault()?.ladder ?? (paidOff() ? [...STAKE_LADDER] : []));
-        const staking = createMemo(() =>
-        {
-            const stakeNow = stake();
-            return paying() && stakeNow !== null && ladder().includes(stakeNow) ? stakeNow : null;
-        });
+        /** The entry every table costs: the ladder's single rung. Null until the account may play for coins. */
+        const staking = createMemo(() => paying() ? ladder()[0] ?? null : null);
         const wagering = createMemo(() => staking() !== null);
+        /** The entry as the sheet shows it, before the vault has said what it is. */
+        const entry = createMemo(() => Number(ladder()[0] ?? TABLE_ENTRY_FEE));
+        /** Why this account cannot sit at a coin table yet, when the vault has said so. */
+        const barredLine = createMemo(() =>
+        {
+            const vaultNow = vault();
+            return vaultNow === null || vaultNow.may === 'yes' ? '' : locale.t(`tables.refused.${ vaultNow.may }`);
+        });
         const choose = (next: Record<string, unknown>) =>
         {
             if (!busy())
@@ -103,13 +105,19 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
             const asked = game();
             const wager = staking();
 
+            // No free search: without a stake there is no table to find.
+            if (wager === null)
+            {
+                return;
+            }
+
             setPending.set(true);
             rememberAsk(asked, ask());
 
             // No signature: the stake travels as a number of Coins, and the server locks the
             // entry when the table fills — the escrow is server-side now.
             openTable(
-                lobby.quick(asked, ask(), wager === null ? undefined : { stake: wager }).then((id) =>
+                lobby.quick(asked, ask(), { stake: wager }).then((id) =>
                 {
                     const elsewhere = lobby.seated().find((table) => table.id === id && table.game !== asked);
                     const named = catalogue.games.find((entry) => entry.id === elsewhere?.game);
@@ -172,28 +180,6 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                     )
                 }),
                 Show({
-                    get when() { return paced(); },
-                    children: () => h('fieldset', { class: 'flex flex-col gap-2' },
-                        h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.pace')),
-                        Segmented({
-                            block: true,
-                            get label() { return locale.t('create.pace'); },
-                            get value() { return mode(); },
-                            get items(): SegmentItem[]
-                            {
-                                return [
-                                    { id: 'live', label: locale.t('games.mode.live'), icon: 'zap' },
-                                    { id: 'turns', label: locale.t('games.mode.turns'), icon: 'clock' }
-                                ];
-                            },
-                            onChange: (id) => choose({ ...ask(), mode: id as TableMode })
-                        }),
-                        h('p', { class: 'text-ui-xs text-faint' },
-                            () => locale.t(mode() === 'live' ? 'games.mode.liveHint' : 'games.mode.turnsHint')
-                        )
-                    )
-                }),
-                Show({
                     get when() { return clocked(); },
                     children: () => h('fieldset', { class: 'flex flex-col gap-2' },
                         h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.clock')),
@@ -216,26 +202,18 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                     get when() { return offering(); },
                     children: () => h('fieldset', { class: 'flex flex-col gap-2' },
                         h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.stake')),
-                        Segmented({
-                            block: true,
-                            get label() { return locale.t('create.stake'); },
-                            get value() { return staking() ?? FREE; },
-                            get items(): SegmentItem[]
-                            {
-                                return [
-                                    { id: FREE, label: locale.t('create.stake.free') },
-                                    ...ladder().map((amount) => ({
-                                        id: amount,
-                                        label: `${ locale.n(Number(amount)) } ${ locale.plural('wallet.unit', Number(amount)) }`,
-                                        disabled: !paying()
-                                    }))
-                                ];
-                            },
-                            onChange: (id) => setStake.set(id === FREE ? null : id)
-                        }),
+                        h('p', { class: 'text-ui-sm font-semibold text-text' },
+                            () => locale.t('create.stake.coins', { amount: locale.n(entry()) })
+                        ),
                         Show({
                             get when() { return needsTerms(); },
                             children: () => PaidTerms()
+                        }),
+                        Show({
+                            get when() { return barredLine() !== ''; },
+                            children: () => h('p', { class: 'text-ui-xs text-muted' },
+                                () => barredLine()
+                            )
                         }),
                         Show({
                             get when() { return wagering(); },
@@ -306,7 +284,7 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                 })
             ),
             Show({
-                get when() { return !wagering(); },
+                get when() { return mode() === 'live'; },
                 children: () => Toggle({
                     get checked() { return ask().humansOnly === true; },
                     get disabled() { return busy(); },
@@ -323,6 +301,7 @@ export default function QuickFinder(props: OverlayProps & { game: GameId })
                 size: 'lg',
                 block: true,
                 leading: 'play',
+                get disabled() { return !paying(); },
                 get loading() { return busy(); },
                 onClick: () => void find(),
                 children: () => locale.t('quickMatch.find')

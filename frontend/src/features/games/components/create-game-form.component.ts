@@ -6,7 +6,7 @@ import type { Game } from '../../../shared/data/games.ts';
 import type { Person } from '../../../shared/data/person.ts';
 import { cubeLive } from '../../../../../backend/src/contract.ts';
 import { teamsOf } from '../../../../../backend/src/contract.ts';
-import { houseOf, MAX_STAKE_COINS, TABLE_NAME, TABLE_NAME_MAX, potOf, prizeFor, winnerShareOf } from '../../../../../backend/src/contract.ts';
+import { houseOf, MAX_STAKE_COINS, TABLE_ENTRY_FEE, TABLE_NAME, TABLE_NAME_MAX, potOf, prizeFor, winnerShareOf } from '../../../../../backend/src/contract.ts';
 import { TEAMS_HINT, formatsOf, isValidTable, type Blinds, type TableConfig, type TableFormat, type TableMode, type TablePrivacy } from '../data/tables.ts';
 import Icon from '../../../shared/icons/icon.component.ts';
 import { paceOf } from '../lib/clocks.ts';
@@ -49,7 +49,8 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const defaults = createMemo(() => catalogue.defaults(props.game.id));
         const [seats, setSeats] = createSignal(defaults().seats);
         const [paired, setPaired] = createSignal(defaults().teams);
-        const [mode, setMode] = createSignal(defaults().mode as TableMode);
+        /** Every table is live and paid: the turns pace is gone with the free tables. */
+        const [mode] = createSignal('live' as TableMode);
         const [privacy, setPrivacy] = createSignal(defaults().privacy as TablePrivacy);
         /** Anyone holding a table's link may sit at it: the one way a link works, so it is not asked. */
         const linkAudience = 'everyone' as const;
@@ -67,8 +68,7 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const [named, setNamed] = createSignal('');
         const name = createMemo(() => named().trim());
         const misnamed = createMemo(() => name() !== '' && !TABLE_NAME.test(name()));
-        /** Free, or how many Diamonds a seat is entered with. */
-        const [pick, setPick] = createSignal('free' as 'free' | number);
+        /** Free, or how many Coins a seat is entered with. There is no free any more: the entry is the ladder's single rung. */
         const hasCube = createMemo(() => rules().hasCube);
         const hasBlinds = createMemo(() => rules().hasBlinds);
         const clocked = createMemo(() => rules().clocks.length > 0 && mode() === 'live');
@@ -103,7 +103,9 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
         const stakes = createMemo(() => (vault()?.ladder ?? [])
             .map((entry) => Number(entry))
             .filter((entry) => entry > 0 && entry <= most()));
-        const chosen = createMemo(() => stakes().includes(pick() as number) ? String(pick()) : null);
+        /** The entry every table costs: the ladder's single rung, or the fee before the vault has said what it is. */
+        const entry = createMemo(() => stakes()[0] ?? TABLE_ENTRY_FEE);
+        const chosen = createMemo(() => stakes().length > 0 ? String(stakes()[0]) : null);
         const wager = createMemo(() => paying() && payable() ? chosen() : null);
         const staked = createMemo(() => wager() !== null);
         const pot = createMemo(() => potOf(Number(wager() ?? '0'), seats()));
@@ -134,7 +136,7 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
             return ({ game: props.game.id, seats: seats(), mode: mode(), privacy: privacy(), linkAudience, target: target(), cube: cubed(), blinds: blinds(), chat: chat(), voice: voice(), teams: teams(), ...(wagerNow === null ? {} : { stake: wagerNow }), ...(name() === '' ? {} : { name: name() }), ...(clocked() && clockNow !== undefined ? { clock: clockNow } : {}) } satisfies TableConfig);
         });
         const tooMany = createMemo(() => invitees().length > seats() - 1);
-        const valid = createMemo(() => isValidTable(config(), rules()) && !misnamed() && !tooMany() && !(paying() && pick() !== 'free' && wager() === null));
+        const valid = createMemo(() => isValidTable(config(), rules()) && !misnamed() && !tooMany() && !(offering() && wager() === null));
         const friends = createMemo(() => ((): Person[] =>
         {
             const user = account.user();
@@ -251,28 +253,6 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
                 )
             }),
             Show({
-                get when() { return rules().modes.length > 1; },
-                children: () => h('fieldset', { class: 'flex flex-col gap-2' },
-                    h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.pace')),
-                    Segmented({
-                        block: true,
-                        get label() { return locale.t('create.pace'); },
-                        get value() { return mode(); },
-                        get items(): SegmentItem[]
-                        {
-                            return [
-                                { id: 'live', label: locale.t('games.mode.live'), icon: 'zap' },
-                                { id: 'turns', label: locale.t('games.mode.turns'), icon: 'clock' }
-                            ];
-                        },
-                        onChange: (id) => setMode.set(id as TableMode)
-                    }),
-                    h('p', { class: 'text-ui-xs text-faint' },
-                        () => locale.t(mode() === 'live' ? 'games.mode.liveHint' : 'games.mode.turnsHint')
-                    )
-                )
-            }),
-            Show({
                 get when() { return clocked(); },
                 children: () => h('fieldset', { class: 'flex flex-col gap-2' },
                     h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.clock')),
@@ -297,23 +277,9 @@ export default function CreateGameForm(props: { game: Game; onCreated: (tableId:
                 get when() { return offering(); },
                 children: () => h('fieldset', { class: 'flex flex-col gap-2' },
                     h('legend', { class: 'label mb-2 text-ui-sm text-muted' }, () => locale.t('create.stake')),
-                    Segmented({
-                        block: true,
-                        get label() { return locale.t('create.stake'); },
-                        get value() { return String(pick()); },
-                        get items(): SegmentItem[]
-                        {
-                            return [
-                                { id: 'free', label: locale.t('create.stake.coins', { amount: locale.n(0) }) },
-                                ...stakes().map((entry) => ({
-                                    id: String(entry),
-                                    label: locale.t('create.stake.coins', { amount: locale.n(entry) }),
-                                    disabled: !payable()
-                                }))
-                            ];
-                        },
-                        onChange: (id) => setPick.set(id === 'free' ? 'free' : Number(id))
-                    }),
+                    h('p', { class: 'text-ui-sm font-semibold text-text' },
+                        () => locale.t('create.stake.coins', { amount: locale.n(entry()) })
+                    ),
                     Show({
                         get when() { return staked(); },
                         children: () => h('p', { class: 'text-ui-xs text-faint' }, () => potLine())

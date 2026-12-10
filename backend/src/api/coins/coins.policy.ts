@@ -63,8 +63,8 @@ export const STREAK_DAYS = 7;
 /** What a claim on the `streak`th day in a row gives. */
 export const dailyFor = (streak: number) => Math.min(DAILY_BASE + DAILY_STEP * Math.max(0, streak - 1), DAILY_MAX);
 
-/** The table entries, in coins: free, and the paid rungs. 100 is the example entry fee (§ below). */
-export const ENTRY_LADDER = [0, 100, 500, 2_000, 10_000, 50_000] as const;
+/** The table entries, in coins: free, and the single paid rung — flat 100, per the user's 2026-12-07 order (other amounts removed). */
+export const ENTRY_LADDER = [0, 100] as const;
 
 export const isEntry = (value: number): boolean => (ENTRY_LADDER as readonly number[]).includes(value);
 

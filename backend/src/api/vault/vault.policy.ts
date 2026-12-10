@@ -15,7 +15,7 @@ import { GAME_PRIZE_PER_PLAYER, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PE
 export { GAME_PRIZE_PER_PLAYER, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, houseOf, potOf, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, winnerShareOf };
 
 /** The ladder a quick game offers: free tables aside, these are the entries a table may take. */
-export const LADDER_COINS = [100, 500, 2_000, 10_000, 50_000] as const;
+export const LADDER_COINS = [100] as const;
 
 /** The ladder as the wire carries it: strings, because a stake travels as a string and a table's stake is compared as one. */
 export const STAKE_LADDER: readonly string[] = LADDER_COINS.map((coins) => String(coins));

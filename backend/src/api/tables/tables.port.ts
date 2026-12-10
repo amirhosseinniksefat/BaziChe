@@ -153,17 +153,20 @@ export function createTablePort({ note, stakes, table, here, match, mustTable, c
                 throw error;
             };
 
-            // A paid quick game is checked before the search: live only, on the ladder, and
-            // an account that may play for coins. The lock itself waits until the table fills.
-            if (input.stake !== undefined)
+            // A quick game is always paid: a stake is required, live only, on the ladder,
+            // and an account that may play for coins. The lock itself waits until the table
+            // fills. A request without a stake is refused rather than opened free.
+            if (input.stake === undefined)
             {
-                if ((input.mode ?? 'live') !== 'live')
-                {
-                    throw tableRefusal('paid-pace', 'Only a live table can be played for coins.');
-                }
-
-                await stakes.prepareSearch(me, input.game, input.stake).catch(refused);
+                throw tableRefusal('paid-stake', 'Every table is played for 100 Coins.');
             }
+
+            if ((input.mode ?? 'live') !== 'live')
+            {
+                throw tableRefusal('paid-pace', 'Only a live table can be played for coins.');
+            }
+
+            await stakes.prepareSearch(me, input.game, input.stake).catch(refused);
 
             const found = await table.quick(
                 me,

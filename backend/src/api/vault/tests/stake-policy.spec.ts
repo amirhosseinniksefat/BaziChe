@@ -80,8 +80,8 @@ describe('the stakes a table may be played for', () =>
 {
     it('are the ladder, in coins', () =>
     {
-        expect(LADDER_COINS).toEqual([100, 500, 2_000, 10_000, 50_000]);
-        expect(STAKE_LADDER).toEqual(['100', '500', '2000', '10000', '50000']);
+        expect(LADDER_COINS).toEqual([100]);
+        expect(STAKE_LADDER).toEqual(['100']);
         expect(MAX_STAKE_COINS).toBe(1_000_000);
         expect(MIN_TABLE_STAKE).toBe(100);
     });
@@ -107,13 +107,13 @@ describe('the stakes a table may be played for', () =>
         const ceiling = 1_000_000;
 
         expect(onLadder(STAKE_LADDER[0], ceiling)).toBe(true);
-        expect(onLadder(STAKE_LADDER[2], ceiling)).toBe(true);
-        expect(onLadder(STAKE_LADDER[3], ceiling)).toBe(true);
+        expect(onLadder('500', ceiling)).toBe(false);
+        expect(onLadder('2000', ceiling)).toBe(false);
         expect(onLadder('2000000', ceiling)).toBe(false);
         expect(onLadder('50001', ceiling)).toBe(false);
         expect(onLadder('0500', ceiling)).toBe(false);
         expect(onLadder((MAX_STAKE_COINS + 1).toString(), MAX_STAKE_COINS * 2)).toBe(false);
-        expect(onLadder(STAKE_LADDER[3], MAX_STAKE_COINS * 2)).toBe(true);
+        expect(onLadder('100', MAX_STAKE_COINS * 2)).toBe(true);
         expect(onLadder(MAX_STAKE_COINS.toString(), MAX_STAKE_COINS * 2), 'the most is no rung').toBe(false);
     });
 });

@@ -14,8 +14,16 @@ import { useAccount } from '../../account/stores/account.store.ts';
 import { useCoins } from '../stores/coins.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
 
-/** The day, in Tehran, a daily claim is counted against — the same calendar the server keeps. */
-const todayTehran = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+/** A wait in milliseconds as HH:MM:SS, the countdown the daily claim shows. */
+const formatWait = (ms: number) =>
+{
+    const total = Math.floor(ms / 1000);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+
+    return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':');
+};
 
 export default function CoinsPage()
 {
@@ -36,9 +44,14 @@ export default function CoinsPage()
         const held = createMemo(() => balance()?.coins ?? 0);
         const handle = createMemo(() => account.user()?.handle ?? '');
         const hasHandle = createMemo(() => handle() !== '');
-        const streak = createMemo(() => balance()?.streak ?? 0);
-        const claimedToday = createMemo(() => balance()?.lastDaily === todayTehran());
         const claimed = createMemo(() => coins.claimed());
+        /** The clock the countdown ticks on: one tick a second while the page is open. */
+        const [nowMs, setNowMs] = createSignal(Date.now());
+        /** When the next daily claim opens: the claim just made, else the balance's own time. */
+        const nextDailyAt = createMemo(() => claimed()?.nextDailyAt ?? balance()?.nextDailyAt ?? null);
+        const nextInMs = createMemo(() => nextDailyAt() === null ? 0 : Date.parse(nextDailyAt()!) - nowMs());
+        const claimOpen = createMemo(() => nextInMs() <= 0);
+        const countdown = createMemo(() => formatWait(Math.max(0, nextInMs())));
         const [claiming, setClaiming] = createSignal(false);
         const buying = createMemo(() => coins.buying());
         const busyBuying = createMemo(() => buying() !== null && buying()!.step !== 'done' && buying()!.step !== 'failed');
@@ -103,7 +116,14 @@ export default function CoinsPage()
                 coins.follow(id);
             }
 
-            return coins.listen();
+            const tick = setInterval(() => setNowMs.set(Date.now()), 1000);
+            const stopListening = coins.listen();
+
+            return () =>
+            {
+                clearInterval(tick);
+                stopListening();
+            };
         });
 
         return Page({
@@ -202,9 +222,6 @@ export default function CoinsPage()
                     }),
                     h('div', { class: 'flex flex-col gap-3 rounded-panel border border-line bg-field p-4' },
                         h('p', { class: 'text-ui-sm text-muted' }, () => locale.t('coins.daily.lead')),
-                        h('p', { class: 'text-ui-sm font-semibold text-text' },
-                            () => locale.t('coins.daily.streak', { count: streak() })
-                        ),
                         Show({
                             get when() { return claimed() !== null; },
                             children: () => h('p', { class: 'text-ui-sm font-semibold text-live' },
@@ -212,13 +229,13 @@ export default function CoinsPage()
                             )
                         }),
                         Show({
-                            get when() { return claimed() === null && claimedToday(); },
-                            children: () => h('p', { class: 'text-ui-sm text-muted' },
-                                () => locale.t('coins.daily.done')
+                            get when() { return !claimOpen(); },
+                            children: () => h('p', { class: 'text-ui-sm font-semibold text-text' },
+                                () => locale.t('coins.daily.next', { time: countdown() })
                             )
                         }),
                         Show({
-                            get when() { return claimed() === null && !claimedToday(); },
+                            get when() { return claimOpen(); },
                             children: () => Button({
                                 variant: 'primary',
                                 size: 'lg',
@@ -226,7 +243,8 @@ export default function CoinsPage()
                                 leading: 'coins',
                                 get disabled() { return claiming(); },
                                 get loading() { return claiming(); },
-                                onClick: () => void claim()
+                                onClick: () => void claim(),
+                                children: () => locale.t('coins.daily.claim')
                             })
                         })
                     )

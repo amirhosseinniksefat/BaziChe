@@ -773,11 +773,16 @@ export function createStakeService(db: DataSource, coins: CoinService, hooks: St
             };
         },
 
+        /**
+         * Whether this account may open a table at `stake`: a stake is required — free
+         * tables are gone, every table costs the entry — and only a live table can be
+         * played for coins. Answers the stake, so the caller never sees a free table.
+         */
         async mayOpen(me: string, stake: string | undefined, mode: string)
         {
             if (stake === undefined)
             {
-                return null;
+                throw notStake();
             }
 
             if (mode !== 'live')

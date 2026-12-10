@@ -204,15 +204,19 @@ export const useShop = createStore((): ShopApi =>
             return;
         }
 
-        if ('given' in placed)
+        if ('given' in placed || 'order' in placed)
         {
+            // A paid coin purchase answers with its order: the Coins were taken and the
+            // look delivered on the server, so the order is the success, not a failure.
+            // (A retry after a lost answer returns the same paid order, which is also
+            // a success — the buyer is never charged twice.)
             set({ step: 'done' });
             arrived();
             return;
         }
 
-        // The server answered with an order and a wallet call, which this app no longer pays:
-        // the Coins were never taken, so the buy fails instead of leaving a half-paid order.
+        // An answer in neither shape is not a purchase at all: fail instead of leaving
+        // a half-paid order behind.
         set({ step: 'failed', said: 'shop.failure.other' });
     };
 

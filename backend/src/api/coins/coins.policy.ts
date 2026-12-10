@@ -48,14 +48,14 @@ export const totalOf = (coins: number) => coins + bonusOf(coins);
 /** The coins a fresh account starts with: enough for a few low tables, and the free tables are always there. */
 export const COIN_START = 10_000;
 
-/** The free coins a day's claim gives, before the streak. */
-export const DAILY_BASE = 2_000;
+/** The free coins a day's claim gives: flat 200, every claim, no streak — per the user's 2026-12-10 order. The claim itself is gated on a rolling 24 hours in `coins.service.ts`, not on the calendar day. */
+export const DAILY_BASE = 200;
 
-/** What each day in a row adds to the claim, until the cap. */
-export const DAILY_STEP = 500;
+/** What each day in a row adds to the claim: nothing — the daily claim is flat. */
+export const DAILY_STEP = 0;
 
-/** The most a day's claim gives, reached on the seventh day in a row. */
-export const DAILY_MAX = 5_000;
+/** The most a day's claim gives: the flat 200, reached on the first claim already. */
+export const DAILY_MAX = 200;
 
 /** A streak past this many days pays the cap and stays there. */
 export const STREAK_DAYS = 7;
@@ -63,8 +63,8 @@ export const STREAK_DAYS = 7;
 /** What a claim on the `streak`th day in a row gives. */
 export const dailyFor = (streak: number) => Math.min(DAILY_BASE + DAILY_STEP * Math.max(0, streak - 1), DAILY_MAX);
 
-/** The table entries, in coins: free, and the single paid rung — flat 100, per the user's 2026-12-07 order (other amounts removed). */
-export const ENTRY_LADDER = [0, 100] as const;
+/** The table entries, in coins: the single paid rung — flat 100, per the user's 2026-12-10 order (free tables removed entirely; every table costs 100). */
+export const ENTRY_LADDER = [100] as const;
 
 export const isEntry = (value: number): boolean => (ENTRY_LADDER as readonly number[]).includes(value);
 

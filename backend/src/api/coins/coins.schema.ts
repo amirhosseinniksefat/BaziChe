@@ -25,18 +25,20 @@ export const coinOffer = object({
     googleplay: boolean()
 });
 
-/** A balance as its owner sees it: the coins, the daily streak, and the last day claimed. */
+/** A balance as its owner sees it: the coins, the daily streak, the last day claimed, and when the next daily claim opens (a rolling 24 hours after the last one). */
 export const coinBalance = object({
     coins: number({ int: true, min: 0 }),
     streak: number({ int: true, min: 0 }),
-    lastDaily: string().optional()
+    lastDaily: string().optional(),
+    nextDailyAt: string().optional()
 });
 
-/** What a daily claim gave: the coins now held, the claim itself, and the streak it leaves. */
+/** What a daily claim gave: the coins now held, the claim itself, the streak it leaves, and when the next claim opens. */
 export const coinDaily = object({
     coins: number({ int: true, min: 0 }),
     claimed: number({ int: true, min: 0 }),
-    streak: number({ int: true, min: 0 })
+    streak: number({ int: true, min: 0 }),
+    nextDailyAt: string()
 });
 
 /** A pack to buy, by its SKU, and through which store. */

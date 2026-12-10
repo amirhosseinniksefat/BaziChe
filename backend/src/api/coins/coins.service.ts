@@ -3,13 +3,16 @@ import { IsNull, type DataSource, type EntityManager } from 'typeorm';
 
 import { cursorOf, keyOf, keysetAfter, olderThan } from '../../core/lib/keyset.ts';
 import { COIN_REFUSALS, type CoinRefusal } from './coins.refusals.ts';
-import { COIN_START, dailyFor, dayOf, OPEN_FOR_MS, PASS_ROWS, previousDay, STREAK_DAYS, type LedgerReason } from './coins.policy.ts';
+import { COIN_START, dailyFor, dayOf, OPEN_FOR_MS, PASS_ROWS, type LedgerReason } from './coins.policy.ts';
 import { CoinBalance } from './entities/coin-balance.entity.ts';
 import { CoinLedger } from './entities/coin-ledger.entity.ts';
 import { CoinOrder } from './entities/coin-order.entity.ts';
 
 /** How many ledger rows one page holds. */
 const PAGE = 50;
+
+/** How long after a daily claim the next one opens: a rolling day per account. */
+const DAILY_WAIT_MS = 24 * 60 * 60_000;
 
 const refuse = (word: CoinRefusal, message: string) => new HttpError(COIN_REFUSALS[word], message, { code: word });
 
@@ -80,7 +83,8 @@ export function createCoinService(db: DataSource)
             return {
                 coins: held.balance,
                 streak: held.dailyStreak,
-                ...(held.lastDailyAt === null ? {} : { lastDaily: dayOf(held.lastDailyAt) })
+                ...(held.lastDailyAt === null ? {} : { lastDaily: dayOf(held.lastDailyAt) }),
+                ...(held.lastDailyAt === null ? {} : { nextDailyAt: new Date(held.lastDailyAt.getTime() + DAILY_WAIT_MS).toISOString() })
             };
         },
 
@@ -122,36 +126,34 @@ export function createCoinService(db: DataSource)
         },
 
         /**
-         * Today's daily claim: one per Tehran day, the streak growing by a day in a row, the claim
-         * growing with it to the cap. The ledger key is the day itself, so a claim retried after a
-         * crash is still one claim.
+         * The daily claim: a flat 200 coins, once per rolling 24 hours per account. The
+         * ledger key is the claim's own timestamp, so a claim retried after a crash is
+         * still one claim; the next claim opens 24 hours after this one, and the answer
+         * carries that time so the page can count down to it.
          */
         async claimDaily(userId: string, now: Date = new Date())
         {
-            const today = dayOf(now);
-
             return await db.transaction(async (tx) =>
             {
                 const held = await row(tx, userId, true);
-                const last = held.lastDailyAt === null ? null : dayOf(held.lastDailyAt);
+                const last = held.lastDailyAt;
 
-                if (last === today)
+                if (last !== null && now.getTime() - last.getTime() < DAILY_WAIT_MS)
                 {
-                    throw refuse('coins-daily', 'Today’s free coins were already claimed.');
+                    throw refuse('coins-daily', 'The daily coins were already claimed. Come back when the timer runs out.');
                 }
 
-                const streak = last === previousDay(today) ? Math.min(held.dailyStreak + 1, STREAK_DAYS) : 1;
-                const claimed = dailyFor(streak);
-                const moved = await this.apply(tx, userId, claimed, 'daily', null, `daily:${ userId }:${ today }`);
+                const claimed = dailyFor(1);
+                const moved = await this.apply(tx, userId, claimed, 'daily', null, `daily:${ userId }:${ now.toISOString() }`);
 
                 if (!moved.applied)
                 {
-                    throw refuse('coins-daily', 'Today’s free coins were already claimed.');
+                    throw refuse('coins-daily', 'The daily coins were already claimed.');
                 }
 
-                await balances(tx).update({ userId }, { lastDailyAt: now, dailyStreak: streak });
+                await balances(tx).update({ userId }, { lastDailyAt: now });
 
-                return { coins: moved.balance, claimed, streak };
+                return { coins: moved.balance, claimed, streak: held.dailyStreak, nextDailyAt: new Date(now.getTime() + DAILY_WAIT_MS).toISOString() };
             });
         },
 

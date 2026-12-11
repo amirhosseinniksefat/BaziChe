@@ -28,7 +28,7 @@ export const GRANTED_ROLES = ['moderator', 'admin', 'co-owner'] as const;
 export type GrantedRole = (typeof GRANTED_ROLES)[number];
 
 /** Every kind of staff log row. */
-export const ACTION_KINDS = ['grant', 'change', 'revoke', 'note', 'suspend', 'lift', 'expire', 'clear', 'sign-out', 'report', 'game', 'void', 'close', 'minor', 'notice', 'check', 'shop-item', 'shop-feature', 'shop-grant', 'shop-revoke', 'shop-refund', 'season', 'rate', 'system-players', 'support'] as const;
+export const ACTION_KINDS = ['grant', 'change', 'revoke', 'note', 'suspend', 'lift', 'expire', 'clear', 'sign-out', 'report', 'game', 'void', 'close', 'minor', 'notice', 'check', 'shop-item', 'shop-feature', 'shop-grant', 'shop-revoke', 'shop-refund', 'season', 'rate', 'system-players', 'support', 'coins-adjust', 'discount-code'] as const;
 
 export type ActionKind = (typeof ACTION_KINDS)[number];
 

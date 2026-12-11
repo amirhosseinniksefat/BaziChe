@@ -397,6 +397,43 @@ export const adminRateInput = object({ usd: string({ max: 40 }).optional(), reas
 
 export const adminRate = object({ usd: string().optional() });
 
+/** Coins moved for a person by hand: who, how many either way, and why. */
+export const adminCoinsAdjustInput = object({
+    handle: string({ trim: true, max: 40 }),
+    amount: number({ int: true, min: -1_000_000, max: 1_000_000 }),
+    reason: said()
+});
+
+/** What an adjustment leaves: the person and the coins they hold now. */
+export const adminCoinsAdjust = object({ handle: string(), coins: number({ int: true, min: 0 }) });
+
+/** One discount code as the staff read it: its percent, its limits, how often it was used, and whether it works. */
+export const adminDiscountCode = object({
+    id: string(),
+    code: string({ max: 32 }),
+    percent: number({ int: true, min: 1, max: 100 }),
+    maxUses: number({ int: true, min: 1 }).optional(),
+    used: number({ int: true, min: 0 }),
+    expiresAt: string().optional(),
+    active: boolean(),
+    createdAt: string()
+});
+
+/** The codes, newest first. */
+export const adminDiscountCodes = object({ codes: array(adminDiscountCode) });
+
+/** A code to make: its name, its percent, and its limits. No expiry and no limit mean it works until switched off. */
+export const adminDiscountCodeInput = object({
+    code: string({ trim: true, max: 32 }),
+    percent: number({ int: true, min: 1, max: 100 }),
+    maxUses: number({ int: true, min: 1 }).optional(),
+    expiresAt: string({ max: 64 }).optional(),
+    reason: said()
+});
+
+/** Switching a code on or off. */
+export const adminDiscountCodeSetInput = object({ active: boolean(), reason: said() });
+
 export const noticeLine = () => string({ trim: true, min: 3, max: NOTICE_MAX, pattern: SAYS_SOMETHING });
 
 export const adminNotice = object({

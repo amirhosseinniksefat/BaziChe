@@ -12,6 +12,11 @@ import {
     adminChecksQuery,
     adminClearInput,
     adminCloseInput,
+    adminCoinsAdjust,
+    adminCoinsAdjustInput,
+    adminDiscountCodeInput,
+    adminDiscountCodes,
+    adminDiscountCodeSetInput,
     adminFeeInput,
     adminGameFeeInput,
     adminGameInput,
@@ -199,6 +204,18 @@ export function adminRoutes(ports: { admin: AdminPort; support: SupportPort }, s
 
             setStakeRate: routes.post('/money/rate', { input: adminRateInput, output: adminRate },
                 async (context) => onlyAdmin(await ports.admin.setStakeRate(context.principal.userId, context.input))),
+
+            adjustCoins: routes.post('/money/coins/adjust', { input: adminCoinsAdjustInput, output: adminCoinsAdjust },
+                async (context) => onlyAdmin(await ports.admin.adjustCoins(context.principal.userId, context.input))),
+
+            discountCodes: routes.get('/money/codes', { output: adminDiscountCodes },
+                async (context) => onlyAdmin(await ports.admin.discountCodes(context.principal.userId))),
+
+            createDiscountCode: routes.post('/money/codes', { input: adminDiscountCodeInput, output: adminDiscountCodes },
+                async (context) => onlyAdmin(await ports.admin.createDiscountCode(context.principal.userId, context.input))),
+
+            setDiscountCode: routes.post('/money/codes/:id', { input: adminDiscountCodeSetInput, output: adminDiscountCodes },
+                async (context) => onlyAdmin(await ports.admin.setDiscountCode(context.principal.userId, context.params.id, context.input))),
 
             putNotice: routes.post('/notice', { input: adminNoticeInput, output: adminNotice },
                 async (context) => onlyAdmin(await ports.admin.putNotice(context.principal.userId, context.input))),

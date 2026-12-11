@@ -32,7 +32,19 @@ export const STAFF_REFUSALS = {
     'staff-markets-refused': 409,
     'staff-rate': 422,
     'staff-system-game': 422,
-    'staff-system-settings': 422
+    'staff-system-settings': 422,
+    /** Nobody adjusts their own coins — except the owner, who answers to nobody. */
+    'staff-coins-self': 409,
+    /** An adjustment moves whole coins, and never nothing: at most a million either way. */
+    'staff-coins-amount': 422,
+    /** Taking more coins than the account holds would leave it below zero. */
+    'staff-coins-funds': 409,
+    /** A code by that name already exists: codes are unique. */
+    'staff-code-taken': 409,
+    /** A code's expiry is not a date ahead: a code that already ended never works. */
+    'staff-code-date': 422,
+    /** A code is upper-case letters, digits and dashes, 3 to 32 long. */
+    'staff-code-format': 422
 } as const satisfies Record<string, 404 | 409 | 422>;
 
 export type StaffRefusal = keyof typeof STAFF_REFUSALS;

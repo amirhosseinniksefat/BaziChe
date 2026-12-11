@@ -1,5 +1,5 @@
 import type { Infer } from '@azerothjs/schema';
-import { adminVault, staffList, staffLog, adminShopMoney, adminMarkets, adminPeople, adminReports, adminReport, adminPlay, adminOverview, adminPerson, adminCheck, adminChecks, adminCheckClosed, adminRate, adminNotice, seasonView, adminSeasons, adminSystem, adminSystemPlayer, adminSystemPlayers, adminMatches, adminTables, adminShop, adminShopOrders, adminLive, type staffLogQuery, type staffInput, type adminVoidInput, type adminTakeInput, type adminTablesQuery, type adminSystemSwitch, type adminSystemSettings, type adminSystemRetire, type adminSystemPlayersQuery, type adminSystemGames, type adminSuspendInput, type adminSignOutInput, type adminShopRepriceInput, type adminShopRefundInput, type adminShopOrdersQuery, type adminShopItemInput, type adminShopFeatureInput, type adminSeasonStart, type adminReviewInput, type adminReportsQuery, type adminRateInput, type adminPeopleQuery, type adminNoticeInput, type adminNoticeEnd, type adminNoteInput, type adminMinorInput, type adminMatchesQuery, type adminLiveQuery, type adminLiftInput, type adminGiveInput, type adminGameInput, type adminCloseInput, type adminClearInput, type adminChecksQuery, type adminCheckClose } from './admin.schema.ts';
+import { adminVault, staffList, staffLog, adminShopMoney, adminMarkets, adminPeople, adminReports, adminReport, adminPlay, adminOverview, adminPerson, adminCheck, adminChecks, adminCheckClosed, adminRate, adminNotice, seasonView, adminSeasons, adminSystem, adminSystemPlayer, adminSystemPlayers, adminMatches, adminTables, adminShop, adminShopOrders, adminLive, adminCoinsAdjust, adminDiscountCodes, type staffLogQuery, type staffInput, type adminVoidInput, type adminTakeInput, type adminTablesQuery, type adminSystemSwitch, type adminSystemSettings, type adminSystemRetire, type adminSystemPlayersQuery, type adminSystemGames, type adminSuspendInput, type adminSignOutInput, type adminShopRepriceInput, type adminShopRefundInput, type adminShopOrdersQuery, type adminShopItemInput, type adminShopFeatureInput, type adminSeasonStart, type adminReviewInput, type adminReportsQuery, type adminRateInput, type adminPeopleQuery, type adminNoticeInput, type adminNoticeEnd, type adminNoteInput, type adminMinorInput, type adminMatchesQuery, type adminLiveQuery, type adminLiftInput, type adminGiveInput, type adminGameInput, type adminCloseInput, type adminClearInput, type adminChecksQuery, type adminCheckClose, type adminCoinsAdjustInput, type adminDiscountCodeInput, type adminDiscountCodeSetInput } from './admin.schema.ts';
 import type { WalletCall } from '../../core/lib/wire.ts';
 
 export type AdminVault = Infer<typeof adminVault>;
@@ -33,6 +33,10 @@ export type AdminChecks = Infer<typeof adminChecks>;
 export type AdminCheckClosed = Infer<typeof adminCheckClosed>;
 
 export type AdminRate = Infer<typeof adminRate>;
+
+export type AdminCoinsAdjust = Infer<typeof adminCoinsAdjust>;
+
+export type AdminDiscountCodes = Infer<typeof adminDiscountCodes>;
 
 export type AdminNotice = Infer<typeof adminNotice>;
 
@@ -137,6 +141,18 @@ export interface AdminPort
     stakeRate(me: string): Promise<AdminRate | null>;
 
     setStakeRate(me: string, input: Infer<typeof adminRateInput>): Promise<AdminRate | null>;
+
+    /** Coins moved for a person by hand, by a role that opens Money: the person and the coins they hold now. */
+    adjustCoins(me: string, input: Infer<typeof adminCoinsAdjustInput>): Promise<AdminCoinsAdjust | null>;
+
+    /** The discount codes, newest first, for a role that opens Money. */
+    discountCodes(me: string): Promise<AdminDiscountCodes | null>;
+
+    /** A code made, by a role that opens Money. */
+    createDiscountCode(me: string, input: Infer<typeof adminDiscountCodeInput>): Promise<AdminDiscountCodes | null>;
+
+    /** A code switched on or off, by a role that opens Money. */
+    setDiscountCode(me: string, id: string, input: Infer<typeof adminDiscountCodeSetInput>): Promise<AdminDiscountCodes | null>;
 
     putNotice(me: string, input: Infer<typeof adminNoticeInput>): Promise<AdminNotice | null>;
 

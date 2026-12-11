@@ -15,6 +15,10 @@ import type { createNotifyService } from '../notifications/index.ts';
 import type { createParties } from '../tables/tables.contract.ts';
 import type { createTableService } from '../tables/index.ts';
 import { createVaultAdmin } from '../vault/index.ts';
+import type { CoinService } from '../coins/coins.service.ts';
+import { createDiscountService } from '../coins/discounts.ts';
+import { createMoneyAdmin } from './money/money.service.ts';
+import { createAdminMoneyPort } from './money/money.port.ts';
 import type { createStakeService } from '../vault/index.ts';
 import { createLiveService } from './overview/overview.live.ts';
 import { createMarketsMoney } from './markets/markets.money.ts';
@@ -71,12 +75,14 @@ export interface AdminPortDeps
     stakes: ReturnType<typeof createStakeService>;
     stuckMatches: Map<string, Stuck>;
     owners: () => string[];
+    /** The coins service, for the hand adjustments on the money page. */
+    coins: CoinService;
 }
 
 /** The services and helpers every area of the admin port shares, built once. */
 function adminKit(deps: AdminPortDeps)
 {
-    const { accounts, table, courtesy, live, match, vaults, looksShop, db, aiFigures, ai, shownOwners, forecasts, pushMatch, nudgeTurn, finished, stakes, stuckMatches, owners } = deps;
+    const { accounts, table, courtesy, live, match, vaults, looksShop, db, aiFigures, ai, shownOwners, forecasts, pushMatch, nudgeTurn, finished, stakes, stuckMatches, owners, coins } = deps;
 
     const systemAdmin = createSystemAdmin(db, aiFigures ?? (() => ai.figures()), strategiesOf(AGENTS, OPENNESS));
 
@@ -95,6 +101,10 @@ function adminKit(deps: AdminPortDeps)
     const seasons = createSeasonService(db);
 
     const shopAdmin = createShopAdmin(db);
+
+    const discounts = createDiscountService(db);
+
+    const moneyAdmin = createMoneyAdmin(db, coins);
 
     const stuckNow = async () =>
     {
@@ -175,7 +185,7 @@ function adminKit(deps: AdminPortDeps)
         };
     };
 
-    return { ...deps, systemAdmin, vaultAdmin, shopFunds, team, desk, plays, onlineNow, seasons, shopAdmin, stuckNow, playNow, marketsFunds, afterVoid, reportOf, personOf };
+    return { ...deps, systemAdmin, vaultAdmin, shopFunds, team, desk, plays, onlineNow, seasons, shopAdmin, discounts, moneyAdmin, stuckNow, playNow, marketsFunds, afterVoid, reportOf, personOf };
 }
 
 /** What every area of the admin port is built from. */
@@ -196,6 +206,7 @@ export function createAdminPort(deps: AdminPortDeps): AdminPort
         ...createAdminNoticesPort(kit),
         ...createAdminShopPort(kit),
         ...createAdminMarketsPort(kit),
-        ...createAdminSystemPort(kit)
+        ...createAdminSystemPort(kit),
+        ...createAdminMoneyPort(kit)
     };
 }

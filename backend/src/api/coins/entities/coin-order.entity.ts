@@ -54,6 +54,10 @@ export class CoinOrder
     @Column({ type: 'integer' })
     price!: number;
 
+    /** The discount code used for this order, upper-cased, or null when no code was used: the use it took is given back if the order fails. */
+    @Column({ type: 'varchar', length: 32, nullable: true })
+    code!: string | null;
+
     @Column({ type: 'varchar', length: 16, default: 'open' })
     state!: CoinOrderState;
 

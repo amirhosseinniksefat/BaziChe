@@ -25,6 +25,8 @@ export type {
     CoinOrderView,
     CoinPayment,
     CoinPort,
+    CoinPreview,
+    CoinPreviewInput,
     BazaarVerifyInput,
     GooglePlayVerifyInput,
     ConversationDevices,

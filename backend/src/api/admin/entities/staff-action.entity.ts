@@ -3,7 +3,7 @@ import { User } from '../../auth/index.ts';
 
 import type { ActionKind, StaffRole } from '../admin.roles.ts';
 
-@Check('staff_actions_kind_known', `kind in ('grant', 'change', 'revoke', 'note', 'suspend', 'lift', 'expire', 'clear', 'sign-out', 'report', 'game', 'void', 'close', 'minor', 'notice', 'check', 'shop-item', 'shop-feature', 'shop-grant', 'shop-revoke', 'shop-refund', 'season', 'rate', 'system-players', 'support')`)
+@Check('staff_actions_kind_known', `kind in ('grant', 'change', 'revoke', 'note', 'suspend', 'lift', 'expire', 'clear', 'sign-out', 'report', 'game', 'void', 'close', 'minor', 'notice', 'check', 'shop-item', 'shop-feature', 'shop-grant', 'shop-revoke', 'shop-refund', 'season', 'rate', 'system-players', 'support', 'coins-adjust', 'discount-code')`)
 @Check('staff_actions_role_known', `staff_role in ('moderator', 'admin', 'co-owner', 'owner')`)
 @Check('staff_actions_actor_whole', `(staff_handle is null) = (staff_role is null)`)
 @Check('staff_actions_actor_named', `staff_handle is not null or kind = 'expire'`)

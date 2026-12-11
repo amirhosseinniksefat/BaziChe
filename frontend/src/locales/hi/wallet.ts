@@ -130,5 +130,8 @@ export const wallet: Pick<Dictionary, keyof typeof reference> = {
     'coins.refused.coins-daily': 'You already claimed today’s Coins. Come back tomorrow.',
     'coins.refused.coins-funds': 'There aren’t enough Coins in your balance for this.',
     'coins.refused.coins-order': 'That order is not there.',
+    'coins.refused.coins-code': 'इस नाम का कोई कोड नहीं है।',
+    'coins.refused.coins-code-used': 'इस कोड के उपयोग समाप्त हो गए हैं।',
+    'coins.refused.coins-code-expired': 'इस कोड की अवधि समाप्त हो गई है।',
     'coins.refused.other': 'Couldn’t open the payment. Nothing was charged; try again.',
 };

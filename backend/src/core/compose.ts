@@ -202,7 +202,7 @@ export function buildPorts(db: DataSource, config: ServerConfig, live?: WriteLis
 
         markets: createMarketPort({ markets }),
 
-        admin: createAdminPort({ ableTo, accounts, table, courtesy, walkAway, live, recall, notify, ringProfile, match, party, vaults, reconciler, looksShop, ops, presence, db, notices, aiFigures, ai, shownOwners, forecasts, pushMatch, nudgeTurn, finished, stakes, stuckMatches, owners }),
+        admin: createAdminPort({ ableTo, accounts, table, courtesy, walkAway, live, recall, notify, ringProfile, match, party, vaults, reconciler, looksShop, ops, presence, db, notices, aiFigures, ai, shownOwners, forecasts, pushMatch, nudgeTurn, finished, stakes, stuckMatches, owners, coins: coinService }),
 
         wallet: createWalletPort({ rpcUrl: config.rpcUrl, chainId: config.chainId }),
 

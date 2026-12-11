@@ -3,7 +3,7 @@ import { EmailCode, PhoneCode, Session, SiweNonce, User, Wallet } from '../../ap
 import { Call, CallParticipant } from '../../api/calls/index.ts';
 import { Channel, ChannelMember, ChannelPost, ChannelVote } from '../../api/channels/index.ts';
 import { ChatFile, Conversation, ConversationEpoch, ConversationMember, ConversationPin, EpochArchive, EpochKey, Message, VoiceNote, VoicePlay } from '../../api/chat/index.ts';
-import { CoinBalance, CoinLedger, CoinOrder } from '../../api/coins/index.ts';
+import { CoinBalance, CoinLedger, CoinOrder, DiscountCode } from '../../api/coins/index.ts';
 import { Device, RecoveryNonce, RecoveryVault } from '../../api/devices/index.ts';
 import { Donation, DonationsOff } from '../../api/donations/index.ts';
 import { Block, FriendRequest, Friendship, Mute, Report } from '../../api/friends/index.ts';
@@ -43,7 +43,7 @@ export const entities: Function[] = [
     StaffMember, StaffAction, Suspension, Notice, Season, Setting,
     ShopItem, ShopCollection, ShopOrder, OwnedItem, EquippedItem,
     Donation, DonationsOff,
-    CoinBalance, CoinLedger, CoinOrder,
+    CoinBalance, CoinLedger, CoinOrder, DiscountCode,
     Market, MarketPosition, MarketDisclosure,
     Discrepancy,
     SystemPlayer

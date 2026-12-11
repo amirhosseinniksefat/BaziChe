@@ -1,9 +1,10 @@
 import { HttpError } from '@azerothjs/http';
-import { IsNull, type DataSource, type EntityManager } from 'typeorm';
+import { IsNull, LessThan, type DataSource, type EntityManager } from 'typeorm';
 
 import { cursorOf, keyOf, keysetAfter, olderThan } from '../../core/lib/keyset.ts';
 import { COIN_REFUSALS, type CoinRefusal } from './coins.refusals.ts';
-import { COIN_START, dailyFor, dayOf, OPEN_FOR_MS, PASS_ROWS, type LedgerReason } from './coins.policy.ts';
+import { COIN_START, dailyFor, dayOf, OPEN_FOR_MS, PASS_ROWS, discountBonusOf, totalOf, type CoinPack, type LedgerReason } from './coins.policy.ts';
+import { createDiscountService } from './discounts.ts';
 import { CoinBalance } from './entities/coin-balance.entity.ts';
 import { CoinLedger } from './entities/coin-ledger.entity.ts';
 import { CoinOrder } from './entities/coin-order.entity.ts';
@@ -27,6 +28,7 @@ export function createCoinService(db: DataSource)
     const balances = (runner: DataSource | EntityManager) => runner.getRepository(CoinBalance);
     const ledger = (runner: DataSource | EntityManager) => runner.getRepository(CoinLedger);
     const orders = () => db.getRepository(CoinOrder);
+    const discounts = createDiscountService(db);
 
     /** Makes the balance row when there is none, with the starting coins and their ledger row, once. */
     const ensure = async (runner: EntityManager, userId: string) =>
@@ -195,9 +197,75 @@ export function createCoinService(db: DataSource)
         /** A coin order, written before the store is asked. */
         async openOrder(buyerId: string, order: { sku: string; store: string; coins: number; bonus: number; price: number })
         {
-            const created = orders().create({ buyerId, ...order, state: 'open', purchaseToken: null });
+            const created = orders().create({ buyerId, ...order, state: 'open', purchaseToken: null, code: null });
 
             return (await orders().save(created)).id;
+        },
+
+        /**
+         * What a code does to a pack: the percent, the extra coins it adds, the coins the pack
+         * gives in all, and whether the pack is free. Takes no use: the preview only reads.
+         */
+        async previewPack(pack: CoinPack, code: string | undefined, now: Date = new Date())
+        {
+            if (code === undefined || code.trim() === '')
+            {
+                return { percent: 0, bonus: 0, total: totalOf(pack.coins), free: false };
+            }
+
+            const row = await db.transaction(async (tx) => discounts.checkIn(tx, code, now));
+            const extra = discountBonusOf(pack.coins, row.percent);
+
+            return { percent: row.percent, bonus: extra, total: totalOf(pack.coins) + extra, free: row.percent === 100 };
+        },
+
+        /**
+         * A coin order with a code, written before the store is asked: the code's use is taken
+         * in the same transaction as the order, so a code is never spent without an order to
+         * show for it, and the order carries the code so its use is given back if the purchase
+         * fails. The bonus folds the code's extra coins in with the pack's own 5%.
+         */
+        async openDiscountedOrder(buyerId: string, order: { sku: string; store: string; coins: number; bonus: number; price: number }, code: string, now: Date = new Date())
+        {
+            return await db.transaction(async (tx) =>
+            {
+                const redeemed = await discounts.redeemIn(tx, code, now);
+                const created = tx.getRepository(CoinOrder).create({
+                    buyerId, ...order, state: 'open', purchaseToken: null, code: redeemed.code
+                });
+
+                return (await tx.getRepository(CoinOrder).save(created)).id;
+            });
+        },
+
+        /**
+         * A free pack — a 100% code — with no store payment at all: the code's use is taken,
+         * the order is written already paid and credited, and the coins move in the same
+         * transaction, so a free pack is never half-given. The order still carries the pack's
+         * list price: the table's check needs a price above zero, and it is what the pack
+         * would have cost.
+         */
+        async grantFreePack(buyerId: string, order: { sku: string; store: string; coins: number; bonus: number; price: number }, code: string, now: Date = new Date())
+        {
+            return await db.transaction(async (tx) =>
+            {
+                const redeemed = await discounts.redeemIn(tx, code, now);
+
+                if (redeemed.percent !== 100)
+                {
+                    throw new Error('a code below 100% reached the free pack grant');
+                }
+
+                const created = tx.getRepository(CoinOrder).create({
+                    buyerId, ...order, state: 'credited', purchaseToken: null, code: redeemed.code,
+                    paidAt: now, creditedAt: now
+                });
+                const saved = await tx.getRepository(CoinOrder).save(created);
+
+                await this.apply(tx, buyerId, order.coins + order.bonus, 'pack', saved.id, `pack:free:${ saved.id }`);
+
+                return saved.id;
+            });
         },
 
         /** Myket verified the purchase: a late word for an order already given up on still counts, the money is real. */
@@ -209,8 +277,23 @@ export function createCoinService(db: DataSource)
                 || await moved({ id, state: 'failed', failure: 'expired' }, { state: 'paid', purchaseToken: token.slice(0, 64), paidAt: at, failure: null });
         },
 
-        /** The payment did not happen: the buyer cancelled, Myket refused, or it ran out of time. */
-        failed: (id: string, why: string) => moved({ id, state: 'open' }, { state: 'failed', failure: why.slice(0, 48) }),
+        /**
+         * The payment did not happen: the buyer cancelled, Myket refused, or it ran out of
+         * time. An order that took a code's use gives it back when it fails, so a failed
+         * purchase never spends a code.
+         */
+        async failed(id: string, why: string)
+        {
+            const order = await orders().findOneBy({ id });
+            const flipped = await moved({ id, state: 'open' }, { state: 'failed', failure: why.slice(0, 48) });
+
+            if (flipped && order !== null && order.code !== null)
+            {
+                await db.transaction(async (tx) => discounts.releaseIn(tx, order.code as string));
+            }
+
+            return flipped;
+        },
 
         find: (id: string) => orders().findOneBy({ id }),
 
@@ -263,16 +346,30 @@ export function createCoinService(db: DataSource)
             });
         },
 
-        /** Gives up on orders open too long: a purchase is made in minutes or not at all. */
+        /**
+         * Gives up on orders open too long: a purchase is made in minutes or not at all. At most
+         * one pass's rows each time, and each one goes through `failed`, so a code's use is
+         * given back with the order that took it; the sweep runs again for the rest.
+         */
         async expireOpen(now: number)
         {
-            const { affected } = await orders().createQueryBuilder().update()
-                .set({ state: 'failed', failure: 'expired' })
-                .where(`state = 'open'`)
-                .andWhere('created_at < :before', { before: new Date(now - OPEN_FOR_MS) })
-                .execute();
+            const due = await orders().find({
+                where: { state: 'open', createdAt: LessThan(new Date(now - OPEN_FOR_MS)) },
+                order: { createdAt: 'ASC' },
+                take: PASS_ROWS
+            });
 
-            return affected ?? 0;
+            let expired = 0;
+
+            for (const row of due)
+            {
+                if (await this.failed(row.id, 'expired'))
+                {
+                    expired += 1;
+                }
+            }
+
+            return expired;
         },
 
         /** How many orders one pass looks at, at most. */

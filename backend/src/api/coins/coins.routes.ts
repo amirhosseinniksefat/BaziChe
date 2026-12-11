@@ -2,7 +2,7 @@ import { feature } from '@azerothjs/http/api';
 
 import type { SessionGuard } from '../../core/http/auth.ts';
 import { onlyAdmin } from '../../core/http/found.ts';
-import { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
+import { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, coinPreview, coinPreviewInput, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
 import type { CoinPort } from './coins.types.ts';
 
 /**
@@ -23,6 +23,12 @@ export function coinsRoutes(ports: { coins: CoinPort }, session: SessionGuard)
                 (ctx) => ports.coins.history(ctx.principal.userId, ctx.query.cursor ?? null)),
             buy: routes.post('/packs', { input: coinBuyInput, output: coinPayment },
                 (ctx) => ports.coins.buy(ctx.principal.userId, ctx.principal.isMinor, ctx.input)),
+            /**
+             * What a code does to a pack, before anything is bought: the percent, the extra
+             * coins, the coins the pack gives in all, and whether the pack is free. No use taken.
+             */
+            preview: routes.post('/packs/preview', { input: coinPreviewInput, output: coinPreview },
+                (ctx) => ports.coins.preview(ctx.principal.userId, ctx.input)),
             /**
              * The device's word that a Bazaar purchase was made: the order id and Bazaar's token.
              * The server asks Bazaar itself before a coin moves, and the order must be the

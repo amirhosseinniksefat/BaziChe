@@ -4,7 +4,7 @@ import type { Note } from '../../core/logger.ts';
 import { COIN_PACKS, COIN_START, DAILY_BASE, ENTRY_LADDER, TABLE_ENTRY_FEE, TABLE_PRIZE_PER_PLAYER, bonusOf, isCoinStore, isPackSku, packOf, totalOf } from './coins.policy.ts';
 import { COIN_REFUSALS, type CoinRefusal } from './coins.refusals.ts';
 import type { CoinService } from './coins.service.ts';
-import type { BazaarVerifyInput, CoinBalance, CoinBuyInput, CoinDaily, CoinHistory, CoinOffer, CoinOrderView, CoinPayment, GooglePlayVerifyInput } from './coins.types.ts';
+import type { BazaarVerifyInput, CoinBalance, CoinBuyInput, CoinDaily, CoinHistory, CoinOffer, CoinOrderView, CoinPayment, CoinPreview, CoinPreviewInput, GooglePlayVerifyInput } from './coins.types.ts';
 import type { CoinOrder } from './entities/coin-order.entity.ts';
 import { BazaarError, type Bazaar } from './internal/bazaar.ts';
 import { GooglePlayError, type GooglePlay } from './internal/googleplay.ts';
@@ -43,7 +43,8 @@ const viewOf = (row: CoinOrder): CoinOrderView => ({
     bonus: row.bonus,
     price: row.price,
     state: row.state,
-    ...(row.failure === null ? {} : { failure: row.failure })
+    ...(row.failure === null ? {} : { failure: row.failure }),
+    ...(row.code === null ? {} : { code: row.code })
 });
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 200);
@@ -193,6 +194,11 @@ export function createCoins(deps: CoinsDeps)
          * Google Play have no page, so the answer carries no URL and the device buys through the
          * store's app — with `order=<id>` as the payload on Bazaar — then calls the matching
          * verify route with the token.
+         *
+         * With a code, the discount is paid in coins, not in toman: a store charges its fixed
+         * panel price for a SKU and takes no price from this server, so the code's percent adds
+         * extra coins to the order on top of the pack's own 5% bonus. At 100% there is no store
+         * payment at all: the pack is granted at once and the answer carries no URL.
          */
         async buy(me: string, minor: boolean, input: CoinBuyInput): Promise<CoinPayment>
         {
@@ -208,6 +214,19 @@ export function createCoins(deps: CoinsDeps)
                 throw refuse('coins-minor', 'Coins are not sold to an account under age.');
             }
 
+            const code = input.code === undefined || input.code.trim() === '' ? undefined : input.code;
+            const shown = code === undefined
+                ? { percent: 0, bonus: 0, total: totalOf(pack.coins), free: false }
+                : await deps.coins.previewPack(pack, code);
+
+            if (shown.free)
+            {
+                const order = await deps.coins.grantFreePack(me,
+                    { sku: pack.sku, store: input.store, coins: pack.coins, bonus: bonusOf(pack.coins) + shown.bonus, price: pack.price }, code as string);
+
+                return { order };
+            }
+
             const storeReady = input.store === 'bazaar'
                 ? deps.bazaar.configured
                 : input.store === 'googleplay'
@@ -219,7 +238,10 @@ export function createCoins(deps: CoinsDeps)
                 throw refuse('coins-unavailable', 'Buying coins is not open on this server yet.');
             }
 
-            const order = await deps.coins.openOrder(me, { sku: pack.sku, store: input.store, coins: pack.coins, bonus: bonusOf(pack.coins), price: pack.price });
+            const order = code === undefined
+                ? await deps.coins.openOrder(me, { sku: pack.sku, store: input.store, coins: pack.coins, bonus: bonusOf(pack.coins), price: pack.price })
+                : await deps.coins.openDiscountedOrder(me,
+                    { sku: pack.sku, store: input.store, coins: pack.coins, bonus: bonusOf(pack.coins) + shown.bonus, price: pack.price }, code);
 
             if (input.store !== 'myket')
             {
@@ -244,6 +266,22 @@ export function createCoins(deps: CoinsDeps)
 
                 throw error;
             }
+        },
+
+        /**
+         * What a code does to a pack, before anything is bought and no use taken: the percent,
+         * the extra coins, the coins the pack gives in all, and whether the pack is free.
+         */
+        async preview(_me: string, input: CoinPreviewInput): Promise<CoinPreview>
+        {
+            const pack = packOf(input.sku);
+
+            if (pack === undefined || !isPackSku(input.sku))
+            {
+                throw refuse('coins-pack', 'That is not a pack on sale.');
+            }
+
+            return await deps.coins.previewPack(pack, input.code);
         },
 
         /** An order, to its buyer only. */

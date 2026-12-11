@@ -45,6 +45,26 @@ export const bonusOf = (coins: number) => Math.floor(coins * PACK_BONUS_PERCENT 
 /** Every coin a pack puts in the wallet: what is paid for and the bonus. */
 export const totalOf = (coins: number) => coins + bonusOf(coins);
 
+/**
+ * A discount code as typed or printed: upper case, letters, digits and dashes, 3 to 32 long.
+ * Codes are stored upper-cased and looked up that way, so a code typed in lower case still works.
+ */
+export const DISCOUNT_CODE_PATTERN = /^[A-Z0-9-]{3,32}$/;
+
+/** A code as the buyer typed it, trimmed and upper-cased: what the server stores and looks up. */
+export const normalizeCode = (code: string) => code.trim().toUpperCase();
+
+/** Whether a code as typed could be a real one: the server checks it again before it is used. */
+export const isDiscountCode = (code: string) => DISCOUNT_CODE_PATTERN.test(normalizeCode(code));
+
+/**
+ * The extra coins a percent adds to a pack. A store charges its fixed panel price for a SKU and
+ * takes no price from the server, so the discount is paid in coins, not in toman: the buyer pays
+ * the same price and gets this many coins more, on top of the pack's own 5% bonus. At 100% the
+ * pack is free instead — no store payment at all — and this is not used.
+ */
+export const discountBonusOf = (coins: number, percent: number) => Math.floor(coins * percent / 100);
+
 /** The coins a fresh account starts with: enough for a few low tables, and the free tables are always there. */
 export const COIN_START = 10_000;
 

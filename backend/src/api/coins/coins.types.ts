@@ -1,12 +1,14 @@
 import type { Infer } from '@azerothjs/schema';
 
-import type { coinBalance, coinDaily, coinHistory, coinOffer, coinBuyInput, coinOrderView, coinPayment, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
+import type { coinBalance, coinDaily, coinHistory, coinOffer, coinBuyInput, coinOrderView, coinPayment, coinPreview, coinPreviewInput, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
 
 export type CoinOffer = Infer<typeof coinOffer>;
 export type CoinBalance = Infer<typeof coinBalance>;
 export type CoinDaily = Infer<typeof coinDaily>;
 export type CoinBuyInput = Infer<typeof coinBuyInput>;
 export type CoinPayment = Infer<typeof coinPayment>;
+export type CoinPreviewInput = Infer<typeof coinPreviewInput>;
+export type CoinPreview = Infer<typeof coinPreview>;
 export type BazaarVerifyInput = Infer<typeof bazaarVerifyInput>;
 export type GooglePlayVerifyInput = Infer<typeof googleplayVerifyInput>;
 export type CoinOrderView = Infer<typeof coinOrderView>;
@@ -20,6 +22,8 @@ export interface CoinPort
     claimDaily(me: string): Promise<CoinDaily>;
     history(me: string, cursor: string | null): Promise<CoinHistory>;
     buy(me: string, minor: boolean, input: CoinBuyInput): Promise<CoinPayment>;
+    /** What a code does to a pack, before anything is bought and no use taken. */
+    preview(me: string, input: CoinPreviewInput): Promise<CoinPreview>;
     /** `null` when the order is not there, or not the caller's. */
     order(me: string, id: string): Promise<CoinOrderView | null>;
     /**

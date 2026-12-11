@@ -16,6 +16,7 @@ export function createCoinPort({ coins }: CoinPortDeps): CoinPort
         claimDaily: (me) => coins.claimDaily(me),
         history: (me, cursor) => coins.history(me, cursor),
         buy: (me, minor, input) => coins.buy(me, minor, input),
+        preview: (me, input) => coins.preview(me, input),
         order: (me, id) => coins.order(me, id),
         verifyBazaar: (me, input) => coins.verifyBazaar(me, input),
         verifyGooglePlay: (me, input) => coins.verifyGooglePlay(me, input),

@@ -41,8 +41,23 @@ export const coinDaily = object({
     nextDailyAt: string()
 });
 
-/** A pack to buy, by its SKU, and through which store. */
-export const coinBuyInput = object({ sku: string({ max: 32 }), store: enumOf(COIN_STORES) });
+/** A pack to buy, by its SKU, and through which store. A discount code, when the buyer has one: it is checked before the order opens, and a 100% code needs no store payment at all. */
+export const coinBuyInput = object({
+    sku: string({ max: 32 }),
+    store: enumOf(COIN_STORES),
+    code: string({ max: 32 }).optional()
+});
+
+/** A pack and a code to try: what the code does, before anything is bought and no use taken. */
+export const coinPreviewInput = object({ sku: string({ max: 32 }), code: string({ max: 32 }) });
+
+/** What a code does to a pack: the percent, the extra coins it adds, the coins the pack gives in all, and whether the pack is free. */
+export const coinPreview = object({
+    percent: number({ int: true, min: 0, max: 100 }),
+    bonus: number({ int: true, min: 0 }),
+    total: number({ int: true, min: 1 }),
+    free: boolean()
+});
 
 /** What the device hands the server after a Bazaar purchase: the order this server opened, and Bazaar's token for it. */
 export const bazaarVerifyInput = object({ order: string(), purchaseToken: string({ max: 256 }) });
@@ -56,7 +71,7 @@ export const googleplayVerifyInput = object({ order: string(), purchaseToken: st
  */
 export const coinPayment = object({ order: string(), url: string().optional() });
 
-/** An order as its buyer sees it: where it stands, and why it stopped when it did. */
+/** An order as its buyer sees it: where it stands, and why it stopped when it did. The code, when one was used: what the buyer bought with. */
 export const coinOrderView = object({
     id: string(),
     sku: string({ max: 32 }),
@@ -65,7 +80,8 @@ export const coinOrderView = object({
     bonus: number({ int: true, min: 0 }),
     price: number({ int: true, min: 1 }),
     state: enumOf(COIN_ORDER_STATES),
-    failure: string().optional()
+    failure: string().optional(),
+    code: string({ max: 32 }).optional()
 });
 
 /** One line of the ledger: what moved, what it left, why, and when. */

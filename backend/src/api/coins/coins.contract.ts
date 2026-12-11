@@ -2,8 +2,8 @@
  * What the coins module lets the browser and other modules' schemas see: its schemas, the types
  * they infer, its port, its rules and its refusals. Nothing here reaches the database or the network.
  */
-export { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
-export { type BazaarVerifyInput, type CoinBalance, type CoinBuyInput, type CoinDaily, type CoinHistory, type CoinOffer, type CoinOrderView, type CoinPayment, type CoinPort, type GooglePlayVerifyInput } from './coins.types.ts';
+export { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, coinPreview, coinPreviewInput, bazaarVerifyInput, googleplayVerifyInput } from './coins.schema.ts';
+export { type BazaarVerifyInput, type CoinBalance, type CoinBuyInput, type CoinDaily, type CoinHistory, type CoinOffer, type CoinOrderView, type CoinPayment, type CoinPort, type CoinPreview, type CoinPreviewInput, type GooglePlayVerifyInput } from './coins.types.ts';
 export {
     bonusOf,
     COIN_ORDER_STATES,
@@ -15,10 +15,13 @@ export {
     DAILY_MAX,
     DAILY_STEP,
     dayOf,
+    DISCOUNT_CODE_PATTERN,
+    discountBonusOf,
     ENTRY_LADDER,
     GAME_PRIZE_PER_PLAYER,
     houseOf,
     isCoinStore,
+    isDiscountCode,
     isEntry,
     isPackSku,
     LEDGER_REASONS,
@@ -27,6 +30,7 @@ export {
     type CoinPackSku,
     type CoinStore,
     type LedgerReason,
+    normalizeCode,
     OPEN_FOR_MS,
     PACK_BONUS_PERCENT,
     packOf,

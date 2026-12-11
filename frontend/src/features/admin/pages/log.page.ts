@@ -60,6 +60,8 @@ const KIND_WORDS: Record<ActionKind | 'all', MessageKey> = {
     'shop-refund': 'admin.log.kind.shop-refund',
     season: 'admin.log.kind.season',
     rate: 'admin.log.kind.rate',
+    'coins-adjust': 'admin.log.kind.coins-adjust',
+    'discount-code': 'admin.log.kind.discount-code',
     support: 'support.title',
     'system-players': 'admin.log.kind.system-players'
 };

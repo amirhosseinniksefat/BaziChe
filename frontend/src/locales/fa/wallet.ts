@@ -130,5 +130,8 @@ export const wallet: Pick<Dictionary, keyof typeof reference> = {
     'coins.refused.coins-daily': 'سکه‌ی امروز رو قبلاً گرفتی. فردا برگرد.',
     'coins.refused.coins-funds': 'موجودی سکه‌ت برای این کار کافی نیست.',
     'coins.refused.coins-order': 'این سفارش پیدا نشد.',
+    'coins.refused.coins-code': 'کدی با این اسم نیست.',
+    'coins.refused.coins-code-used': 'استفاده‌های این کد تموم شده.',
+    'coins.refused.coins-code-expired': 'مهلت این کد گذشته.',
     'coins.refused.other': 'پرداخت باز نشد. پولی کم نشد؛ دوباره امتحان کن.'
 };

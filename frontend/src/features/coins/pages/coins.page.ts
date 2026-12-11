@@ -13,6 +13,9 @@ import { useAddress } from '../../../shared/lib/page-param.ts';
 import { useAccount } from '../../account/stores/account.store.ts';
 import { useCoins } from '../stores/coins.store.ts';
 import { useLocale } from '../../../shared/i18n/locale.store.ts';
+import { useOverlay } from '../../../shared/stores/overlay.store.ts';
+import type { CoinOffer } from '../../../shared/api/api.ts';
+import CodeSheet from '../components/code-sheet.component.ts';
 
 /** A wait in milliseconds as HH:MM:SS, the countdown the daily claim shows. */
 const formatWait = (ms: number) =>
@@ -33,6 +36,7 @@ export default function CoinsPage()
         const coins = useCoins();
         const account = useAccount();
         const address = useAddress();
+        const overlay = useOverlay();
 
         useHead({ title: () => locale.t('coins.page.title') });
 
@@ -286,7 +290,7 @@ export default function CoinsPage()
                                     block: true,
                                     get disabled() { return !storeOpen() || busyBuying(); },
                                     get loading() { return buying()?.sku === pack().sku && busyBuying(); },
-                                    onClick: () => void coins.buyPack(pack().sku),
+                                    onClick: () => void buy(pack()),
                                     children: () => locale.t('coins.title')
                                 })
                             )
@@ -361,6 +365,22 @@ export default function CoinsPage()
             {
                 setClaiming.set(false);
             }
+        }
+
+        /**
+         * Buying a pack opens the code step first: a code when the buyer has one, nothing
+         * when they do not, and the purchase goes on with what the step closes with.
+         */
+        async function buy(pack: CoinOffer['packs'][number])
+        {
+            const code = await overlay.open(CodeSheet, { pack }, { label: locale.t('coins.code.title') }).closed;
+
+            if (code === null)
+            {
+                return;
+            }
+
+            await coins.buyPack(pack.sku, typeof code === 'string' ? code : undefined);
         }
     });
 }

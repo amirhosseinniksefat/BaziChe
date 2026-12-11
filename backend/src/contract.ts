@@ -10,7 +10,7 @@ export type { Api } from './api.ts';
 
 // api/admin
 export { ACTION_KINDS, outranks as adminOutranks, GRANTED_ROLES, isStaffRefusal, LIVE_PAGE, LOG_PAGE, may, NOTICE_HOURS, NOTICE_MAX, PEOPLE_LISTS, PEOPLE_PAGE, PLAY_PAGE, REPORT_LISTS, REPORTS_PAGE, SALE_HOURS, SEASON_NAME_MOST, SHOP_ORDERS_PAGE, STAFF_REFUSALS, STAFF_ROLES, SUSPEND_CATEGORIES } from './api/admin/admin.contract.ts';
-export type { Ability, ActionKind, AdminCheck, AdminChecks, AdminLive, AdminMarkets, AdminMatches, AdminNotice, AdminOverview, AdminPeople, AdminPerson, AdminPlay, AdminReport, AdminReports, AdminShop, AdminShopMoney, AdminShopOrders, AdminSystem, AdminSystemPlayer, AdminSystemPlayers, AdminTables, AdminVault, ClearPart, GrantedRole, MatchList, NoticeHours, PeopleList, ReportList, ReportOutcome, ReportStatus, SaleHours, SeasonView, StaffList, StaffLog, StaffRefusal, StaffRole, StuckKind, SuspendCategory, SuspendDays } from './api/admin/admin.contract.ts';
+export type { Ability, ActionKind, AdminCheck, AdminChecks, AdminCoinsAdjust, AdminDiscountCodes, AdminLive, AdminMarkets, AdminMatches, AdminNotice, AdminOverview, AdminPeople, AdminPerson, AdminPlay, AdminReport, AdminReports, AdminShop, AdminShopMoney, AdminShopOrders, AdminSystem, AdminSystemPlayer, AdminSystemPlayers, AdminTables, AdminVault, ClearPart, GrantedRole, MatchList, NoticeHours, PeopleList, ReportList, ReportOutcome, ReportStatus, SaleHours, SeasonView, StaffList, StaffLog, StaffRefusal, StaffRole, StuckKind, SuspendCategory, SuspendDays } from './api/admin/admin.contract.ts';
 
 // api/auth
 export type { Account, Challenge, SessionState } from './api/auth/auth.contract.ts';
@@ -32,9 +32,9 @@ export { deviceLine, namesDevice, RECOVERY_PROTOCOL, recoveryChallenge } from '.
 export type { ArchiveList, Attestation, ConversationDevices, ConversationSigners, Device, DeviceList, PeerDevice, PeerSigner, RecoveryState } from './api/devices/devices.contract.ts';
 
 // api/coins
-export { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, bazaarVerifyInput, googleplayVerifyInput } from './api/coins/coins.contract.ts';
-export { type BazaarVerifyInput, type CoinBalance, type CoinBuyInput, type CoinDaily, type CoinHistory, type CoinOffer, type CoinOrderView, type CoinPayment, type CoinPort, type GooglePlayVerifyInput } from './api/coins/coins.contract.ts';
-export { bonusOf, COIN_ORDER_STATES, COIN_PACKS, COIN_START, COIN_STORES, dailyFor, DAILY_BASE, DAILY_MAX, DAILY_STEP, dayOf, ENTRY_LADDER, GAME_PRIZE_PER_PLAYER, houseOf, isCoinStore, isEntry, isPackSku, LEDGER_REASONS, type CoinOrderState, type CoinPack, type CoinPackSku, type CoinStore, type LedgerReason, OPEN_FOR_MS, PACK_BONUS_PERCENT, packOf, potOf, previousDay, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, STREAK_DAYS, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, totalOf, winnerShareOf } from './api/coins/coins.contract.ts';
+export { coinBalance, coinBuyInput, coinDaily, coinHistory, coinHistoryQuery, coinOffer, coinOrderView, coinPayment, coinPreview, coinPreviewInput, bazaarVerifyInput, googleplayVerifyInput } from './api/coins/coins.contract.ts';
+export { type BazaarVerifyInput, type CoinBalance, type CoinBuyInput, type CoinDaily, type CoinHistory, type CoinOffer, type CoinOrderView, type CoinPayment, type CoinPort, type CoinPreview, type CoinPreviewInput, type GooglePlayVerifyInput } from './api/coins/coins.contract.ts';
+export { bonusOf, COIN_ORDER_STATES, COIN_PACKS, COIN_START, COIN_STORES, dailyFor, DAILY_BASE, DAILY_MAX, DAILY_STEP, dayOf, DISCOUNT_CODE_PATTERN, discountBonusOf, ENTRY_LADDER, GAME_PRIZE_PER_PLAYER, houseOf, isCoinStore, isDiscountCode, isEntry, isPackSku, LEDGER_REASONS, type CoinOrderState, type CoinPack, type CoinPackSku, type CoinStore, type LedgerReason, normalizeCode, OPEN_FOR_MS, PACK_BONUS_PERCENT, packOf, potOf, previousDay, prizeFor, prizeOf, prizeShareOf, prizeTotalOf, STREAK_DAYS, TABLE_ENTRY_FEE, TABLE_PRIZE_MIN, TABLE_PRIZE_PER_PLAYER, totalOf, winnerShareOf } from './api/coins/coins.contract.ts';
 export { COIN_REFUSALS, type CoinRefusal, isCoinRefusal } from './api/coins/coins.contract.ts';
 
 // api/donations

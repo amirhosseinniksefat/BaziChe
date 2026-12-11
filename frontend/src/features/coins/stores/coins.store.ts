@@ -7,7 +7,8 @@ import {
     type CoinDaily,
     type CoinHistory,
     type CoinOffer,
-    type CoinOrderView
+    type CoinOrderView,
+    type CoinPreview
 } from '../../../shared/api/api.ts';
 import { isCoinRefusal } from '../../../../../backend/src/api/coins/coins.contract.ts';
 import { runtime } from '../../../shared/lib/runtime.ts';
@@ -91,7 +92,9 @@ export interface CoinsApi
     /** Whether the store on this device is set up on the server, so a pack can be bought here. True while the offer has not been read yet. */
     storeOpen: Getter<boolean>;
 
-    buyPack(sku: string): Promise<void>;
+    buyPack(sku: string, code?: string): Promise<void>;
+    /** What a code does to a pack, before anything is bought and no use taken. */
+    previewPack(sku: string, code: string): Promise<CoinPreview>;
     claimDaily(): Promise<boolean>;
     follow(id: string): void;
     recover(): Promise<void>;
@@ -290,7 +293,7 @@ export const useCoins = createStore((): CoinsApi =>
         return offered === null || offered.myket ? 'myket' : null;
     };
 
-    const run = async (sku: string) =>
+    const run = async (sku: string, code?: string) =>
     {
         const era = age;
         const locale = useLocale();
@@ -317,7 +320,7 @@ export const useCoins = createStore((): CoinsApi =>
 
         try
         {
-            payment = await client.coins.buy({ input: { sku, store } });
+            payment = await client.coins.buy({ input: { sku, store, ...(code === undefined ? {} : { code }) } });
         }
         catch (error)
         {
@@ -326,11 +329,22 @@ export const useCoins = createStore((): CoinsApi =>
         }
 
         // Myket pays on the web: the browser leaves for Myket's page and comes back to /app/coins
-        // with ?order=, where the order is followed until it settles.
+        // with ?order=, where the order is followed until it settles. A free pack — a 100% code —
+        // carries no payment page at all: the order is already credited, so it is done at once.
         if (store === 'myket')
         {
             if (payment.url === undefined)
             {
+                const view = await client.coins.order({ params: { id: payment.order } }).then((one) => one, () => null);
+
+                if (view !== null && view.state === 'credited')
+                {
+                    set({ step: 'done', order: view });
+                    void balance.refetch();
+                    useToasts().show({ kind: 'success', text: locale.t('coins.verify.credited', { amount: locale.n(view.coins + view.bonus) }) });
+                    return;
+                }
+
                 set({ step: 'failed', said: 'coins.refused.coins-myket' });
                 return;
             }
@@ -454,14 +468,19 @@ export const useCoins = createStore((): CoinsApi =>
                 : device === 'googleplay' ? offered.googleplay : offered.myket;
         },
 
-        buyPack(sku)
+        buyPack(sku, code?)
         {
-            inFlight ??= run(sku).finally(() =>
+            inFlight ??= run(sku, code).finally(() =>
             {
                 inFlight = null;
             });
 
             return inFlight;
+        },
+
+        previewPack(sku, code)
+        {
+            return client.coins.preview({ input: { sku, code } });
         },
 
         async claimDaily()

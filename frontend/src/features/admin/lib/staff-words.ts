@@ -299,6 +299,25 @@ const said = (row: LogRow, locale: LocaleApi) =>
             : locale.t('admin.log.line.rate', { ...slots, amount: nuraIn(row.details.to, locale) });
     }
 
+    if (row.kind === 'coins-adjust')
+    {
+        const amount = Number(row.details.amount ?? '0');
+
+        return amount >= 0
+            ? locale.t('admin.log.line.coins.give', { ...slots, amount: locale.n(amount), coins: locale.n(Number(row.details.coins ?? '0')) })
+            : locale.t('admin.log.line.coins.take', { ...slots, amount: locale.n(-amount), coins: locale.n(Number(row.details.coins ?? '0')) });
+    }
+
+    if (row.kind === 'discount-code')
+    {
+        if (row.details.active === undefined)
+        {
+            return locale.t('admin.log.line.discount.create', { ...slots, code: row.details.code ?? '', percent: locale.n(Number(row.details.percent ?? '0')) });
+        }
+
+        return locale.t(row.details.active === 'true' ? 'admin.log.line.discount.on' : 'admin.log.line.discount.off', { ...slots, code: row.details.code ?? '' });
+    }
+
     if (row.kind === 'void' || row.kind === 'close')
     {
         const game = GAMES.find((one) => one.id === row.details.game);

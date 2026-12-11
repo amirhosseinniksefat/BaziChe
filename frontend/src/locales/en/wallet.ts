@@ -127,5 +127,8 @@ export const wallet = {
     'coins.refused.coins-daily': 'You already claimed today’s Coins. Come back tomorrow.',
     'coins.refused.coins-funds': 'There aren’t enough Coins in your balance for this.',
     'coins.refused.coins-order': 'That order is not there.',
+    'coins.refused.coins-code': 'No code by that name.',
+    'coins.refused.coins-code-used': 'That code has no uses left.',
+    'coins.refused.coins-code-expired': 'That code has expired.',
     'coins.refused.other': 'Couldn’t open the payment. Nothing was charged; try again.'
 };

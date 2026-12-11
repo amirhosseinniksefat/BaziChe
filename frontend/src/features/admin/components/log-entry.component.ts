@@ -34,6 +34,8 @@ const MARKS: Record<ActionKind, { icon: IconName; tone: string }> = {
     'shop-refund': { icon: 'coins', tone: 'bg-gold/15 text-gold' },
     season: { icon: 'trophy', tone: 'bg-accent/15 text-accent' },
     rate: { icon: 'coins', tone: 'bg-gold/15 text-gold' },
+    'coins-adjust': { icon: 'coins', tone: 'bg-gold/15 text-gold' },
+    'discount-code': { icon: 'sparkles', tone: 'bg-accent/15 text-accent' },
     'system-players': { icon: 'games', tone: 'bg-raised text-muted' }
 };
 
